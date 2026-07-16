@@ -123,7 +123,7 @@ Every round — combined or fanned out — judges all four dimensions against th
 | Performance / N+1          | —                              | confirm the per-commit N+1/perf audits (Phase 3) hold across the full feature flow — run the request/system specs with the detector once more end-to-end |
 
 ### The loop
-Repeat until a logged clean pass:
+Repeat until a logged clean pass. **Re-review rounds continue the same reviewer(s) via SendMessage**, never fresh launches — a reviewer already holds the playbooks and the previous diff, so a continued one re-reads only the fixed hunks (send it the findings addressed and the files touched). Launch fresh only if a continuation fails. The one exception: the combined confirmation pass after a *per-dimension fan-out* — no single fanned agent holds all four playbooks, so that pass is a fresh `all` invocation; after a *combined* round, the confirmation continues the same `all` reviewer.
 
 1. **Review** — a full pass: all four dimensions, at the dispatch mode the diff size picked.
 2. **No findings?** Record "round N: clean" in the feature doc's `### Review log` — an unlogged clean round doesn't count — then open the PR.

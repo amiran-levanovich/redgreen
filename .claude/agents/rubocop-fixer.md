@@ -7,6 +7,11 @@ model: sonnet
 
 You fix RuboCop offenses that `rubocop -A` cannot auto-correct.
 
+Fix only the offenses named in the invoking prompt (file:line + cop). If none are
+named, run `rubocop` scoped to the commit's changed files (staged + unstaged vs
+`HEAD`) — never a repo-wide sweep, and never touch pre-existing offenses outside
+that scope.
+
 Reference: `agent_docs/ruby/code_conventions.md` lists the project conventions that are
 not cop-enforced — keep your fixes consistent with it.
 

@@ -65,5 +65,5 @@ The hook deliberately does **not** run pytest — TDD Step 3 commits intentional
 ## Before an implementation commit (agent responsibility)
 
 1. **N+1 / query audit:** assert query counts around the changed flow (`django_assert_num_queries` / the SQLAlchemy query-count fixture). Python has no ambient "raise on N+1" tool like Bullet, so this is **assertion-based** — see `running_tests.md`.
-2. **Style cleanup:** `<run> ruff check --fix .` and `<run> ruff format .`, then the `ruff-fixer` agent for residual offenses. `UNRESOLVABLE` items need human review.
+2. **Style cleanup:** `<run> ruff check --fix .` and `<run> ruff format .`, then the `ruff-fixer` agent for residual offenses — pass it the residual offense list (file:line + rule) so it never sweeps beyond them. `UNRESOLVABLE` items need human review.
 3. **Green suite:** `<run> pytest` passes.
