@@ -1,8 +1,8 @@
-# dev-workflow
+# redgreen
 
-> Part of the [**claude_setup**](../README.md) marketplace. Sibling plugins: [**craft-workflow**](../craft-workflow/README.md) (non-code deliverables) · [**job-workflow**](../job-workflow/README.md) (job search).
+> Sibling plugins, same method, separate repos: [**atelier**](https://github.com/amiran-levanovich/atelier) (non-code deliverables) · [**dossier**](https://github.com/amiran-levanovich/dossier) (job search). Formerly `dev-workflow` in the `claude_setup` marketplace.
 
-A Claude Code configuration kit for **Ruby on Rails and Python** projects — installable as a **plugin** (`dev-workflow`) or usable as a **drop-in copy**.
+A Claude Code configuration kit for **Ruby on Rails and Python** projects — installable as a **plugin** (`redgreen`, after TDD's red-green-refactor) or usable as a **drop-in copy**.
 
 Enforces one opinionated development workflow across both languages: structured greenfield setup, a TDD lifecycle, database safety standards, and automated code style. A **language-agnostic spine** (`agent_docs/core/`) drives the process; **per-language packs** (`agent_docs/ruby/`, `agent_docs/python/`) supply the concrete tools. Two layers of enforcement: a shared knowledge base surfaced through auto-triggering skills, and a deterministic pre-commit hook that dispatches on the project's marker file and blocks commits to `main` or with linter/security failures — independent of whether the agent remembers the rules.
 
@@ -15,11 +15,12 @@ Enforces one opinionated development workflow across both languages: structured 
 
 ## What's inside
 
-All paths below are relative to `dev-workflow/` — the plugin root (the marketplace manifest lives one level up, at the repo's `.claude-plugin/marketplace.json`).
+All paths below are relative to the repo root, which is also the plugin root (the repo self-hosts a single-entry marketplace at `.claude-plugin/marketplace.json`).
 
 ```
 .claude-plugin/
-└── plugin.json                   # Plugin manifest (name: dev-workflow)
+├── marketplace.json              # Single-entry marketplace, source "./"
+└── plugin.json                   # Plugin manifest (name: redgreen)
 
 hooks/
 └── hooks.json                    # Plugin-mode registration of the pre-commit hook
@@ -118,8 +119,8 @@ At close-out a third kind of knowledge is kept: **project lessons** — generali
 The repo is a self-hosting Claude Code plugin marketplace. In any Claude Code session:
 
 ```
-/plugin marketplace add amiran-levanovich/claude_setup
-/plugin install dev-workflow@claude-setup
+/plugin marketplace add amiran-levanovich/redgreen
+/plugin install redgreen@redgreen
 ```
 
 Everything ships with the plugin: the skills, the `transfer-context` command, the fixer agents, the `diff-reviewer` agent, and the pre-commit hook (registered via `hooks/hooks.json` with `${CLAUDE_PLUGIN_ROOT}`). The skills read `agent_docs/` from inside the plugin, so target projects need no extra files.
@@ -131,12 +132,12 @@ After installing, run `workflow-init` in your project — it detects whether the
 Copy the kit's working files into the root of your project:
 
 ```bash
-git clone https://github.com/amiran-levanovich/claude_setup.git
-cp -r claude_setup/dev-workflow/.claude your-project/
-cp -r claude_setup/dev-workflow/agent_docs your-project/
+git clone https://github.com/amiran-levanovich/redgreen.git
+cp -r redgreen/.claude your-project/
+cp -r redgreen/agent_docs your-project/
 ```
 
-> The kit ships no `CLAUDE.md` template (the repo-root `CLAUDE.md` is **maintainer memory for `claude_setup` itself**). To give your project the right `CLAUDE.md`, run `workflow-init` (below): it generates a stack-specific standard-commands + generator-policy section inline for your detected language.
+> The kit ships no `CLAUDE.md` template (the repo-root `CLAUDE.md` is **maintainer memory for `redgreen` itself**). To give your project the right `CLAUDE.md`, run `workflow-init` (below): it generates a stack-specific standard-commands + generator-policy section inline for your detected language.
 
 Then open the project in Claude Code. On session start it picks up the `agent_docs/` knowledge base, registers the skills (they auto-trigger on matching tasks), and registers the pre-commit hook from `.claude/settings.json`. Run `workflow-init` once to audit tooling and generate your project `CLAUDE.md` guidance.
 
@@ -163,7 +164,7 @@ The skills look for `agent_docs/` in the **project root first** and only fall ba
 
 ## Recommended tools
 
-The kit is self-sufficient, but a handful of external tools materially raise output quality. The single registry — what each adds, why it's advised, install pointers, and the fallback without it — is **[`agent_docs/core/orchestration.md`](./agent_docs/core/orchestration.md)** (the dev sibling of craft-workflow's registry). `workflow-init` runs its availability check and reports what's present vs worth installing. Highlights:
+The kit is self-sufficient, but a handful of external tools materially raise output quality. The single registry — what each adds, why it's advised, install pointers, and the fallback without it — is **[`agent_docs/core/orchestration.md`](./agent_docs/core/orchestration.md)** (the dev sibling of atelier's registry). `workflow-init` runs its availability check and reports what's present vs worth installing. Highlights:
 
 - **[Plannotator](https://github.com/backnotprop/plannotator)** — per-section annotation review of the greenfield Phase G0–G2 artifacts (requirements, UX map, roadmap). Falls back to inline markdown review.
 - **[Context7 MCP](https://github.com/upstash/context7)** — version-accurate library/framework docs on demand (gem/package APIs, migration syntax), instead of stale training-data guesses. Install: `npx ctx7 setup --claude`.

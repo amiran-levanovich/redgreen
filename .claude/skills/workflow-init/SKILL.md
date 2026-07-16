@@ -1,6 +1,6 @@
 ---
 name: workflow-init
-description: Onboarding and setup audit for the dev-workflow kit in the current project. Use right after installing the plugin, or when the user says 'workflow init', 'set up the workflow', 'onboard this project', 'check the setup', or 'is the tooling installed'. Detects whether the repo is existing or greenfield, scans an existing repo's stack to populate project knowledge (with confirmation), or routes a new repo into greenfield setup. Then audits the language's mandatory tooling, hook prerequisites, and CLAUDE.md guidance, and offers to close each gap.
+description: Onboarding and setup audit for the redgreen kit in the current project. Use right after installing the plugin, or when the user says 'workflow init', 'set up the workflow', 'onboard this project', 'check the setup', or 'is the tooling installed'. Detects whether the repo is existing or greenfield, scans an existing repo's stack to populate project knowledge (with confirmation), or routes a new repo into greenfield setup. Then audits the language's mandatory tooling, hook prerequisites, and CLAUDE.md guidance, and offers to close each gap.
 ---
 
 # Workflow Init

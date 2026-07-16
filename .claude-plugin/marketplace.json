@@ -1,0 +1,15 @@
+{
+  "name": "redgreen",
+  "description": "Marketplace for the redgreen plugin: an opinionated polyglot dev workflow for Claude Code — language-agnostic TDD spine with Ruby/Rails and Python packs, migration safety, fixer agents, and a deterministic pre-commit gate.",
+  "owner": {
+    "name": "Amiran Tsiklauri",
+    "url": "https://github.com/amiran-levanovich"
+  },
+  "plugins": [
+    {
+      "name": "redgreen",
+      "source": "./",
+      "description": "Opinionated polyglot dev workflow: language-agnostic TDD spine + Ruby/Rails and Python packs, migration safety, language-aware fixer agents, and a deterministic pre-commit gate."
+    }
+  ]
+}

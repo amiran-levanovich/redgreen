@@ -2,7 +2,7 @@
 # PreToolUse gate on `git commit`: blocks commits on main/master or with
 # linter/security failures. Dispatches on the marker file (Gemfile -> Ruby,
 # pyproject.toml/setup.py/setup.cfg -> Python); inert elsewhere. Full behavior
-# and rationale: the dev-workflow README ("Hook requirement").
+# and rationale: the redgreen README ("Hook requirement").
 #
 # Checks run only on the files the commit can include (staged + unstaged vs
 # HEAD) — pre-existing offenses elsewhere in the repo never block a commit.

@@ -1,6 +1,6 @@
 # Orchestration Registry — advised tools & the availability check
 
-The dev-workflow kit is **self-sufficient**: the pre-commit hook, the `agent_docs/` knowledge base, and the bundled fixer agents ship with the plugin and need nothing else. The tools below are **advised, not required** — each raises quality for one role, and every role has a manual fallback. This file is the dev sibling of `craft_docs/core/orchestration.md`.
+The redgreen kit is **self-sufficient**: the pre-commit hook, the `agent_docs/` knowledge base, and the bundled fixer agents ship with the plugin and need nothing else. The tools below are **advised, not required** — each raises quality for one role, and every role has a manual fallback. This file is the dev sibling of `craft_docs/core/orchestration.md`.
 
 > **Principle:** the kit supplies the *method* and the deterministic floor; these tools supply extra *leverage*. Never block on a missing advised tool — fall back and note the absence.
 

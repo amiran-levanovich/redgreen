@@ -1,5 +1,5 @@
 {
-  "description": "dev-workflow hooks: (1) pre-commit gate — blocks git commit on main/master or with linter/security failures; (2) context guard — warns near the auto-compact threshold, prompts a transfer-context handoff, and re-anchors after compaction.",
+  "description": "redgreen hooks: (1) pre-commit gate — blocks git commit on main/master or with linter/security failures; (2) context guard — warns near the auto-compact threshold, prompts a transfer-context handoff, and re-anchors after compaction.",
   "hooks": {
     "PreToolUse": [
       {
