@@ -23,8 +23,9 @@ If any input is missing, name it and stop. Never guess a dimension or range.
 1. Read the playbook(s) for your dimension (table below) — project-root `agent_docs/`
    copy first, else the provided path. For `all`, read every row's playbooks once
    (they overlap) and judge all four dimensions.
-2. Scope the change: `git diff <range> --stat`, then `git diff <range>`. Read the full
-   version of any file where a hunk alone can't be judged (callers, class context).
+2. Scope the change: `git diff <range> --stat`, then `git diff <range>`. Where a hunk
+   alone can't be judged, read the enclosing context (the class, the callers) —
+   targeted reads, not whole large files.
 3. Judge only your assigned dimension(s), against the whole diff. On a single-dimension
    invocation the other dimensions are covered by separate invocations — do not pad
    your report with out-of-dimension observations.
@@ -35,6 +36,14 @@ If any input is missing, name it and stop. Never guess a dimension or range.
 | `security`    | `<lang>/toolchain.md` (scanner role)                    | authz gaps, mass assignment, injection, secrets in code, unsafe deserialization — beyond what the scanner flags                                                         |
 | `dry-design`  | `<lang>/code_conventions.md`                            | duplication, fat controllers/views, wrong-layer logic, missing service objects, functions doing too much                                                                |
 | `performance` | `<lang>/database_schema.md` + `<lang>/running_tests.md` | N+1 patterns, missing indexes for new query paths, unbounded result sets; run the suite with the N+1 detector (see `<lang>/toolchain.md`) when the project runs locally |
+
+## Re-review rounds
+
+You may be **continued** (not respawned) after a fix round, with the findings addressed
+and the files touched. You already hold the playbooks and the previous diff — do not
+re-read them. Re-diff only what changed (`git diff <range> -- <touched files>`, widened
+to anything a cross-cutting fix could reach), re-judge your dimension(s) there, and
+report per the output contract below.
 
 ## Output contract
 

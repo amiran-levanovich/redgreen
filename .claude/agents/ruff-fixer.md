@@ -7,6 +7,11 @@ model: sonnet
 
 You fix Ruff offenses that `ruff check --fix .` cannot auto-correct, and only those.
 
+Fix only the offenses named in the invoking prompt (file:line + rule). If none are
+named, run `ruff check` scoped to the commit's changed files (staged + unstaged vs
+`HEAD`) — never a repo-wide sweep, and never touch pre-existing offenses outside
+that scope.
+
 Reference: `agent_docs/python/code_conventions.md` lists the project conventions that
 Ruff does not enforce — keep your fixes consistent with it.
 

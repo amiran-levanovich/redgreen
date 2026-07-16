@@ -48,5 +48,5 @@ The hook deliberately does **not** run RSpec — TDD Step 3 commits intentionall
 ## Before an implementation commit (agent responsibility)
 
 1. **N+1 audit:** run the suite with Bullet enabled (`Bullet.raise = true`) so N+1s and unused eager loads fail the run.
-2. **Style cleanup:** `bundle exec rubocop -A`, then the `rubocop-fixer` agent for residual offenses. `UNRESOLVABLE` items need human review.
+2. **Style cleanup:** `bundle exec rubocop -A`, then the `rubocop-fixer` agent for residual offenses — pass it the residual offense list (file:line + cop) so it never sweeps beyond them. `UNRESOLVABLE` items need human review.
 3. **Green suite:** `bundle exec rspec` passes.
