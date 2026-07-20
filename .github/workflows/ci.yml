@@ -21,6 +21,9 @@ jobs:
       - name: Helper tests (stdlib unittest)
         run: python3 -m unittest discover -s scripts/tests
 
+      - name: Release audit (C1, C4)
+        run: python3 scripts/release_audit.py
+
       - name: Shell syntax (bash -n on hooks)
         run: |
           for f in .claude/hooks/*.sh; do bash -n "$f" && echo "ok: $f"; done
