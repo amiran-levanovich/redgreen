@@ -5,10 +5,10 @@ This file is **memory for working *on* this repo**, not guidance for a project t
 ## What this repo is
 `redgreen` (after TDD's red-green-refactor) is a **self-hosting Claude Code plugin repo**: `.claude-plugin/marketplace.json` is a single-entry marketplace whose one plugin (`source: "./"`) is this repo itself. Method: discovery → plan → **criteria-first** → produce → review-loop until clean.
 
-## This is a docs/plugin repo, NOT an app
-Markdown, shell, and JSON — no `Gemfile`, no `pyproject.toml`. Consequences when working here:
+## This is a docs/plugin repo with a thin deterministic helper layer
+Markdown, shell, and JSON — no `Gemfile`, no `pyproject.toml`. The one code exception is `scripts/` — small, dependency-free Python helpers for the **mechanical, no-judgment** coordination steps of the workflow (review-scale sizing, commit-message linting). They exist so the model spends tokens only on judgment; they never make review or design judgments — that stays with the agents. Rule: a helper may only replace a deterministic step (git plumbing, counting, regex, file/state parsing); anything requiring judgment stays an LLM step, and a missing helper degrades gracefully to doing the step by hand. Consequences when working here:
 - The **pre-commit hook is inert** in this repo (it keys off a language marker file that doesn't exist here). Do **not** apply the Ruby/Python TDD gate, RuboCop, RSpec, or `bundle`/`rails` commands to maintaining this repo — those govern *projects that install the kit*, not the kit itself. (The context guard *does* run in maintainer sessions — the shipped `.claude/settings.json` resolves at repo root.)
-- There is no test suite. Verification = JSON validates (`python3 -c 'import json…'`), shell passes `bash -n`, markdown links resolve, and a stale-reference sweep is clean.
+- Verification = `python3 -m unittest discover -s scripts/tests` passes, JSON validates (`python3 -c 'import json…'`), shell passes `bash -n`, markdown links resolve, and a stale-reference sweep is clean. `scripts/` uses the standard library only — no third-party test framework, no runtime dependencies. CI (`.github/workflows/ci.yml`) runs these on every PR.
 
 ## Layout
 ```
@@ -22,6 +22,7 @@ Markdown, shell, and JSON — no `Gemfile`, no `pyproject.toml`. Consequences wh
 ├── hooks/                   # pre-commit-gate.sh (commit gate) · context-guard.sh (auto-compact guard)
 └── settings.json            # hook registration (drop-in mode; also active in maintainer sessions)
 hooks/hooks.json             # hook registration (plugin mode, ${CLAUDE_PLUGIN_ROOT})
+scripts/                     # deterministic helpers: commit_lint · review_scope (+ stdlib tests/)
 agent_docs/
 ├── core/                    # coding_workflow.md (spine) · feature_closeout.md (post-merge) · orchestration.md (advised tools) · quickref.md (11-rule floor)
 ├── ruby/                    # building_the_project · code_conventions · database_schema · running_tests · toolchain
