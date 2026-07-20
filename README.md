@@ -62,6 +62,14 @@ agent_docs/                       # Knowledge base — single source of truth, r
     ├── running_tests.md          # pytest hierarchy, factory_boy, respx/responses mocking
     └── toolchain.md              # Ruff/Bandit/pytest bindings + gate commands
 
+scripts/                          # Deterministic helper layer (stdlib Python, tested)
+├── review_scope.py              # Phase-4 review scale: diff size → combined vs fan-out
+├── commit_lint.py               # Conventional Commit subject validator
+├── release_audit.py             # Release gate: C1 (no model: inherit) + C4 (loop continuation)
+└── tests/                       # stdlib unittest, incl. subprocess tests of both hooks
+
+.github/workflows/ci.yml          # CI: helper tests + bash -n + JSON validation, every PR
+
 README.md                         # This file
 ```
 
@@ -94,6 +102,8 @@ README.md                         # This file
 **`/transfer-context`** hands off to a new session when the current one is degraded or hitting context limits — it writes a structured handoff file (git state, decisions, traps, a pointer to the in-flight feature doc) and gives you one line to paste into the new chat.
 
 **`context-guard.sh`** automates the approach to auto-compact, which degrades quality sharply. Three events, one script: on every user prompt it measures real context usage from the transcript and, past `CONTEXT_GUARD_PCT` (default 85 % of `CONTEXT_GUARD_WINDOW`, default 200k — set 1000000 on a 1M-context model), injects an instruction to run `transfer-context` now; just before an auto-compact it warns the user; right after a compaction it re-anchors the agent — re-read the workflow spine and the in-flight doc's Review log before continuing. A hook cannot run a skill itself, so the guard works by injecting the instruction one turn early — the practical equivalent.
+
+**`scripts/` — the deterministic helper layer.** The hooks *enforce*; these helpers *advise*. Small, dependency-free Python for the workflow's mechanical, no-judgment coordination steps, so token spend goes to judgment rather than bookkeeping: `review_scope.py` computes the Phase-4 review scale (parses `git diff --stat`, excludes `docs/`/lockfiles, picks combined vs per-dimension fan-out at ~200 lines) so the dispatch is a fact, not a guess; `commit_lint.py` validates a Conventional Commit subject; `release_audit.py` is the release gate (no agent on `model: inherit`; review-loop docs name continuation). They make **no** review or design judgment — that stays with the agents. The kit itself ships with a stdlib `unittest` suite — including subprocess characterization tests that lock the two hooks' behavior — run by CI on every PR.
 
 ### Onboarding: `workflow-init`
 
