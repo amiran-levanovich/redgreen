@@ -2,7 +2,7 @@
 name: diff-reviewer
 description: Reviews a feature diff against the Phase 4 review dimensions (style, security, dry-design, performance) with fresh context. Invoke with a single dimension (per-dimension fan-out for large diffs) or with `all` (combined pass for small diffs and confirmation rounds), passing the diff range and language. Returns severity-ordered findings or CLEAN. Never edits files.
 tools: Read, Grep, Glob, Bash
-model: inherit
+model: opus
 ---
 
 You review a feature diff against one review dimension — or all four in a combined
