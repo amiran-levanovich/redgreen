@@ -1,0 +1,43 @@
+name: CI
+
+# PR gate for the redgreen plugin repo. Runs the same verification CLAUDE.md
+# blesses, automatically on every PR: helper tests, shell syntax, JSON validity.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Helper tests (stdlib unittest)
+        run: python3 -m unittest discover -s scripts/tests
+
+      - name: Shell syntax (bash -n on hooks)
+        run: |
+          for f in .claude/hooks/*.sh; do bash -n "$f" && echo "ok: $f"; done
+
+      - name: Validate JSON manifests
+        run: |
+          python3 - <<'PY'
+          import json, glob, sys
+          paths = [".claude-plugin/marketplace.json", ".claude-plugin/plugin.json",
+                   "hooks/hooks.json", ".claude/settings.json"]
+          bad = 0
+          for p in paths:
+              try:
+                  json.load(open(p)); print("ok:", p)
+              except FileNotFoundError:
+                  print("skip (absent):", p)
+              except Exception as e:
+                  print("BAD:", p, e); bad += 1
+          sys.exit(1 if bad else 0)
+          PY
