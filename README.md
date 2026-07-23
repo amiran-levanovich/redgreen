@@ -105,6 +105,8 @@ README.md                         # This file
 
 **`scripts/` — the deterministic helper layer.** The hooks *enforce*; these helpers *advise*. Small, dependency-free Python for the workflow's mechanical, no-judgment coordination steps, so token spend goes to judgment rather than bookkeeping: `review_scope.py` computes the Phase-4 review scale (parses `git diff --stat`, excludes `docs/`/lockfiles, picks combined vs per-dimension fan-out at ~200 lines) so the dispatch is a fact, not a guess; `commit_lint.py` validates a Conventional Commit subject; `release_audit.py` is the release gate (no agent on `model: inherit`; review-loop docs name continuation). They make **no** review or design judgment — that stays with the agents. The kit itself ships with a stdlib `unittest` suite — including subprocess characterization tests that lock the two hooks' behavior — run by CI on every PR.
 
+`coding_workflow.md` invokes them at the point of use — `review_scope.py` when sizing the Phase-4 review, `commit_lint.py` when writing a commit subject — and resolves `scripts/` beside the `agent_docs/` it was read from, so drop-in and plugin installs both work with no extra configuration. Every call site carries the by-hand equivalent, so a missing helper costs tokens, never correctness.
+
 ### Onboarding: `workflow-init`
 
 Run `workflow-init` right after installing the plugin in a project. It is **state-driven**, not a questionnaire:

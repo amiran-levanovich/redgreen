@@ -21,6 +21,14 @@ P1 branch → P2 planning gate → ⟳ TDD cycle (P2 Steps 1–5; the P3 gate fi
 
 Detect the language once, before anything else, by marker file in the project root (one existence check — never a recursive search): `Gemfile` → `ruby`; `pyproject.toml`/`setup.py`/`setup.cfg` → `python`. Both or neither present → ask the user. `<lang>` resolves to the matching pack, `agent_docs/<lang>/` — reference its files as needs arise: `code_conventions.md` (structure and style the linter can't check), `running_tests.md` (test engine and flags), `database_schema.md` (indexes, queries, migrations), `toolchain.md` (every concrete tool binding).
 
+## HELPERS
+
+A few steps below are pure bookkeeping — counting, parsing, regex — and ship as dependency-free Python in `scripts/`. They compute facts; every judgment stays yours.
+
+**Where `scripts/` is.** Beside the `agent_docs/` you read this file from: the project root on a drop-in install, the plugin root on a plugin install. Those two locations are the only ones — never search the filesystem for it.
+
+**A missing helper is not an error.** Unlike a missing pack doc, it never means a broken install: each call site below gives the by-hand equivalent, so do that instead and carry on. Helpers save tokens; they are never a dependency.
+
 ---
 
 ## PHASE 1: BRANCHING & GIT HYGIENE
@@ -33,6 +41,8 @@ Detect the language once, before anything else, by marker file in the project ro
 
 ### Commit messages — Conventional Commits
 `<type>(<scope>): <description>`, standard types (`feat` | `fix` | `test` | `refactor` | `chore` | `docs` | `perf`); TDD Step 3 failing-test commits use `test`. Hard rules: **subject ≤ 60 characters** (reword until it fits); description lowercase, imperative mood, no trailing period; breaking change → `!` after the type (`feat(api)!: …`).
+
+Check a subject before committing: `python3 scripts/commit_lint.py --message "<subject>"` (resolve `scripts/` per **HELPERS** above), or point it at a message file. It reports which of the rules above a subject breaks, so a reword costs one call instead of a rejected commit. No helper → check it by eye against the rules.
 
 ---
 
@@ -105,7 +115,9 @@ Present the list for acknowledgement before proceeding, and ask the **review pac
 The Phase 3 gate is mechanical and commit-scoped; DRY, design, and altitude are judgment calls no shell check can make, and the gate never sees the feature as a whole. Once every TDD loop is done and the suite is green, run this review-and-fix loop over the entire feature diff (`git diff main...HEAD`) before opening the PR. The rigor is fixed; the **cost scales with the diff**.
 
 ### Review scale — size the effort to the diff
-Measure once before round 1: `git diff main...HEAD --stat`, counting changed lines outside `docs/` and lockfiles.
+Measure once before round 1: `python3 scripts/review_scope.py --range main...HEAD` (resolve `scripts/` per **HELPERS** above). It prints one line — `changed_lines`, the `dispatch` the threshold implies, and whether tests were touched — already excluding `docs/` and lockfiles. No helper → `git diff main...HEAD --stat` and count those lines by hand.
+
+The dispatch it names is a measurement, not a decision: it tells you which of the two paths below the diff size implies.
 
 *   **Small diff (under ~200 changed lines): combined pass** — one `diff-reviewer` invocation with dimension `all`. Do not fan out four agents over a diff a single reviewer can hold; the fan-out's per-agent overhead costs more than it adds.
 *   **Large diff: per-dimension fan-out** — a dedicated review skill when one is installed, else one `diff-reviewer` invocation per dimension, passing the dimension, the diff range, and the language.
