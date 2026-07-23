@@ -105,7 +105,7 @@ README.md                         # This file
 
 **`scripts/` — the deterministic helper layer.** The hooks *enforce*; these helpers *advise*. Small, dependency-free Python for the workflow's mechanical, no-judgment coordination steps, so token spend goes to judgment rather than bookkeeping: `review_scope.py` computes the Phase-4 review scale (parses `git diff --stat`, excludes `docs/`/lockfiles, picks combined vs per-dimension fan-out at ~200 lines) so the dispatch is a fact, not a guess; `commit_lint.py` validates a Conventional Commit subject; `release_audit.py` is the release gate (no agent on `model: inherit`; review-loop docs name continuation). They make **no** review or design judgment — that stays with the agents. The kit itself ships with a stdlib `unittest` suite — including subprocess characterization tests that lock the two hooks' behavior — run by CI on every PR.
 
-`coding_workflow.md` invokes them at the point of use — `review_scope.py` when sizing the Phase-4 review, `commit_lint.py` when writing a commit subject — and resolves `scripts/` beside the `agent_docs/` it was read from, so drop-in and plugin installs both work with no extra configuration. Every call site carries the by-hand equivalent, so a missing helper costs tokens, never correctness.
+`coding_workflow.md` invokes them at the point of use: `review_scope.py` when sizing the Phase-4 review, `commit_lint.py` when writing a commit subject. It writes them as `<scripts>/…`, resolved beside the `agent_docs/` it was read from, so the same instruction works whether the kit was installed as a plugin or copied in.
 
 ### Onboarding: `workflow-init`
 
@@ -147,7 +147,10 @@ Copy the kit's working files into the root of your project:
 git clone https://github.com/amiran-levanovich/redgreen.git
 cp -r redgreen/.claude your-project/
 cp -r redgreen/agent_docs your-project/
+cp -r redgreen/scripts your-project/
 ```
+
+> `scripts/` is the helper layer. Skip it and the workflow still runs — every step that calls a helper carries a by-hand equivalent — but you pay tokens for bookkeeping a script would have done.
 
 > The kit ships no `CLAUDE.md` template (the repo-root `CLAUDE.md` is **maintainer memory for `redgreen` itself**). To give your project the right `CLAUDE.md`, run `workflow-init` (below): it generates a stack-specific standard-commands + generator-policy section inline for your detected language.
 
