@@ -22,7 +22,7 @@ Markdown, shell, and JSON — no `Gemfile`, no `pyproject.toml`. The one code ex
 ├── hooks/                   # pre-commit-gate.sh (commit gate) · context-guard.sh (auto-compact guard)
 └── settings.json            # hook registration (drop-in mode; also active in maintainer sessions)
 hooks/hooks.json             # hook registration (plugin mode, ${CLAUDE_PLUGIN_ROOT})
-scripts/                     # deterministic helpers: commit_lint · review_scope (+ stdlib tests/)
+scripts/                     # deterministic helpers: commit_lint · review_scope · feature_state · actual_state · release_audit (+ stdlib tests/)
 agent_docs/
 ├── core/                    # coding_workflow.md (spine) · feature_closeout.md (post-merge) · orchestration.md (advised tools) · quickref.md (11-rule floor)
 ├── ruby/                    # building_the_project · code_conventions · database_schema · running_tests · toolchain

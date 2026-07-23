@@ -85,6 +85,15 @@ Budgets are set from measured counts with modest headroom, so they bite on drift
 
 C2, C5 and C6 stay judgment calls — no script can see whether an instruction *implies* a per-item loop. They are caught by the §4 checklist at review time.
 
+## 8. What deliberately stays on the model
+
+The helper layer replaces steps that are mechanism. Two candidates were assessed and rejected, recorded here so they are not re-proposed:
+
+- **Lint-residual counting.** Needs a per-language toolchain binding to know the command, and the pre-commit gate already blocks on dirty lint. The helper would reduce to "run the command you were handed and count lines", which costs the model almost nothing.
+- **TDD red/green fact.** The exit code is already in front of the model the moment it runs the suite. Wrapping it adds a layer without removing a derivation, and the part that matters — whether a test failed *for the right reason* — is judgment either way.
+
+The rule that decided both: a helper earns its place by removing a derivation the model would otherwise redo, not by relaying a fact it already has.
+
 ## 7. Fixed-issue log (regression markers)
 
 Recognize regressions by knowing what already burned us.

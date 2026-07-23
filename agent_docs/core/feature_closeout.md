@@ -28,3 +28,5 @@ Guardrails — all four are hard rules:
 ## 3. Delete the feature doc
 
 Git history preserves it permanently (`git log --all -- 'docs/features/<feature>.md'`). Deleting it is what keeps `docs/features/` an accurate list of open work.
+
+Close-out is the step most often skipped, and a doc left behind is invisible until someone trusts the list. `python3 <scripts>/feature_state.py --sweep` names every doc whose branch already merged — worth running here, and worth a CI check in projects that keep feature docs. Resolve `<scripts>` per the HELPERS section of `core/coding_workflow.md`. No helper → compare `docs/features/*.md` against `git branch --merged main` by hand.

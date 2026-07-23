@@ -39,7 +39,7 @@ Each prints its human-readable report to **stderr**, keeping stdout free for `--
 *   Branch from an up-to-date `main`: `<type>/<short-kebab-description>` — e.g. `feature/order-cancellation`, `fix/nil-gateway-timeout`. Single-purpose, short-lived (days, not weeks); rebase on `main` if it drifts.
 *   Merge back via pull request only — never locally. Open the PR when every TDD loop is done, the suite is green, and the Phase 4 review is clean.
 *   **After the merge**, run `core/feature_closeout.md` — the feature doc is working state and must not outlive its feature.
-*   **Act on checked state, not claims.** A claimed git or CI state — "merged", "CI is green", "already pushed", "the branch is up to date" — gets verified against the real system (`gh pr view`, `git fetch` + log, the CI run itself) before anything builds on it, whether the claim came from the user, an agent's report, or your own memory of earlier in the session. Symmetrically, report an action as done only after its command confirmed success (exit 0, the state visibly changed) — never on the intention to have done it.
+*   **Act on checked state, not claims.** A claimed git or CI state — "merged", "CI is green", "already pushed", "the branch is up to date" — gets verified against the real system (`gh pr view`, `git fetch` + log, the CI run itself) before anything builds on it, whether the claim came from the user, an agent's report, or your own memory of earlier in the session. Symmetrically, report an action as done only after its command confirmed success (exit 0, the state visibly changed) — never on the intention to have done it. `python3 <scripts>/actual_state.py` answers branch, divergence, PR and CI in one call; no helper → run those commands yourself.
 
 ### Commit messages — Conventional Commits
 `<type>(<scope>): <description>`, standard types (`feat` | `fix` | `test` | `refactor` | `chore` | `docs` | `perf`); TDD Step 3 failing-test commits use `test`. Hard rules: **subject ≤ 60 characters** (reword until it fits); description lowercase, imperative mood, no trailing period; breaking change → `!` after the type (`feat(api)!: …`).
@@ -56,7 +56,7 @@ Check a subject before committing: `python3 <scripts>/commit_lint.py --message "
 
 ### Feature Planning Gate (mandatory before every feature)
 
-**Resume check first:** if `docs/features/<feature>.md` exists, load it, honor every logged decision and constraint as an active commitment, and continue from the first unchecked task — do not re-plan.
+**Resume check first:** if `docs/features/<feature>.md` exists, load it, honor every logged decision and constraint as an active commitment, and continue from the first unchecked task — do not re-plan. `python3 <scripts>/feature_state.py <doc>` reports the next task, the review round and any open findings; no helper → read the doc.
 
 **Load lessons:** if `docs/lessons.md` exists, surface its entries relevant to this feature as soft guidance. Missing file — continue silently.
 
