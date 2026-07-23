@@ -97,7 +97,7 @@ TOKEN_ECON_SAMPLE = """\
 
 Some prose about the sweep.
 
-| File | Budget (words) |
+| File | Budget (tokens) |
 |---|---|
 | `.claude/skills/*/SKILL.md` (each) | 300 |
 | `.claude/skills/workflow-init/SKILL.md` (one-time) | 1,150 |

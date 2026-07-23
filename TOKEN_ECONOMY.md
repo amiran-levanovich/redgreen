@@ -4,13 +4,13 @@ Maintenance doc for the `redgreen` repo. The kit's recurring failure mode is not
 
 **Why this matters here specifically:** redgreen's docs are loaded on *every* run in *every* project that installs it. A sentence added to `coding_workflow.md` is a tax paid by every user on every feature, forever. That asymmetry — write once, pay per-run — is what makes doc weight worth a budget rather than a preference.
 
-The cost that binds is context, not money. Loading the kit's instructions for one feature is on the order of 10k tokens before the model has seen a line of your code, and those tokens are room and attention it no longer has for the work itself.
+The cost that binds is context, not money. A single Ruby feature loads the router, `coding_workflow.md`, three pack docs and `diff-reviewer` — **~10,500 tokens by the §5 estimator** — before the model has seen a line of your code. That is room and attention it no longer has for the work itself.
 
 ---
 
 ## 1. The failure taxonomy
 
-Class numbers are shared with the sibling `dossier` repo on purpose, so the two vocabularies interoperate. Not every class applies here.
+Class numbers are shared with the sibling `dossier` repo on purpose, so the two vocabularies interoperate. Not every class applies here, and note one divergence: dossier's C7 still budgets in **words**, this one in **tokens**. Same class, different unit — do not copy a number between the two repos.
 
 | # | Class | Mechanism | Smell |
 |---|-------|-----------|-------|
@@ -64,19 +64,23 @@ Where two rows match one file, the more specific row wins — fewer wildcards fi
 | File | Budget (tokens) |
 |---|---|
 | `.claude/skills/*/SKILL.md` (each — thin routers) | 640 |
-| `.claude/skills/workflow-init/SKILL.md` (one-time setup, not per-run) | 2,400 |
-| `.claude/agents/*.md` (each) | 1,460 |
-| `agent_docs/core/coding_workflow.md` (the spine) | 4,640 |
-| `agent_docs/core/*.md` (each — the rest) | 1,410 |
-| `agent_docs/*/building_the_project.md` (each pack) | 3,140 |
-| `agent_docs/ruby/*.md` (each — the rest) | 1,970 |
-| `agent_docs/python/*.md` (each — the rest) | 2,220 |
+| `.claude/skills/workflow-init/SKILL.md` (one-time setup, not per-run) | 2,380 |
+| `.claude/agents/*.md` (each) | 1,520 |
+| `agent_docs/core/coding_workflow.md` (the spine) | 4,670 |
+| `agent_docs/core/*.md` (each — the rest) | 1,390 |
+| `agent_docs/*/building_the_project.md` (each pack) | 3,170 |
+| `agent_docs/ruby/*.md` (each — the rest) | 1,930 |
+| `agent_docs/python/*.md` (each — the rest) | 2,540 |
 
 Budgets are set from measured counts with modest headroom, so they bite on drift rather than on the next honest sentence. `workflow-init` gets its own row because it runs once per project rather than per feature, so the per-run argument that keeps the other routers thin does not apply to it.
 
-**The unit is tokens, and the count is an estimate.** Tokens are what a run actually pays, and words price the wrong thing: English prose runs about 1.3 tokens per word, while a table row of backticked paths runs nearer 4. A word budget therefore under-prices exactly the dense markup these docs are full of — the tables, paths and code fences — and over-prices plain explanation. No tokenizer ships in the standard library and `scripts/` takes no dependencies, so `release_audit.estimate_tokens` approximates a BPE pre-tokenizer: letter runs, digit groups of up to three, each symbol and newline on its own, and runs over six letters split further. It is a drift detector, not a billing meter. What it has to be is deterministic, monotonic, and right about which text is expensive.
+**The unit is tokens, and the count is an estimate.** Tokens are what a run actually pays, and words price the wrong thing. Markdown-free English prose runs about 1.3 tokens per word; a table row of backticked paths runs nearer 4. Across the docs in this table the figure is **1.7 to 2.5**, since they mix both. A word budget therefore under-prices exactly the dense markup these files are full of — tables, paths, code fences — and over-prices plain explanation, which is backwards.
 
-These numbers were converted from the previous word budgets by **preserving each row's fill percentage**, so the change of unit granted no extra room to any doc. `coding_workflow.md` was at 99.9% of its word budget and is at 99.9% of its token budget.
+No tokenizer ships in the standard library and `scripts/` takes no dependencies, so `release_audit.estimate_tokens` approximates a BPE pre-tokenizer: letter runs, digit groups of up to three, each symbol on its own, runs over six letters split further, and whitespace runs priced (a lone space is free, since BPE folds it into the next token, but longer runs are not — leaving them free would let any doc be padded past its budget at zero cost).
+
+It is a drift detector, not a billing meter. Deterministic, monotonic, and right about which text is expensive is the whole specification; exactness is neither achievable without a dependency nor needed.
+
+**What the conversion did and did not preserve.** Each row's budget was re-derived from the *fullest* file under it, so that file's fill is unchanged — `coding_workflow.md` was at 99.9% of its word budget and is at 99.9% of its token budget. Every other file under a wildcard row necessarily moved, because one budget cannot track several files at once: repricing is the point, and a doc that was cheap in words but dense in markup got closer to its ceiling while a prose-heavy one got further away. The largest shifts were `python/toolchain.md` (+14 points) and `feature_closeout.md` (−13). No individual budget was raised as a convenience.
 
 ## 6. Release audit — before every version bump
 

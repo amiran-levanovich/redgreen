@@ -52,7 +52,7 @@ _BACKTICKED = re.compile(r"`([^`]+)`")
 _SECTION5 = re.compile(r"^##\s*5\b")
 _NEXT_SECTION = re.compile(r"^##\s")
 _BUDGET_CELL = re.compile(r"^\d{1,3}(?:[,\s]\d{3})*$|^\d+$")
-_TOKEN_PIECE = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?|\d{1,3}|[^\sA-Za-z\d]|\n")
+_TOKEN_PIECE = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?|\d{1,3}|\s+|[^\sA-Za-z\d]")
 
 
 @dataclass(frozen=True)
@@ -80,8 +80,9 @@ def estimate_tokens(text: str) -> int:
     over six letters are split further, since BPE keeps common short words whole
     and breaks longer ones up.
 
-    That lands at ~1.3 tokens/word on English prose, matching the usual rule of
-    thumb, and rises correctly on dense markup. It is a drift detector, not a
+    That lands at ~1.3 tokens/word on markdown-free English prose, matching the
+    usual rule of thumb, ~4 on a table row of backticked paths, and 1.7-2.5 on
+    the real docs in the table, which mix both. It is a drift detector, not a
     billing meter: what matters is that it is deterministic, monotonic, and
     right about which text is expensive.
     """
@@ -89,6 +90,11 @@ def estimate_tokens(text: str) -> int:
     for piece in _TOKEN_PIECE.findall(text):
         if piece[:1].isalpha() and len(piece) > 6:
             total += -(-len(piece) // 5)  # ceil: long words split into sub-tokens
+        elif piece.isspace():
+            # A single space is folded into the following token by BPE, so it is
+            # free. Longer runs are not, and leaving them free would let a doc be
+            # padded past any budget at zero cost.
+            total += 0 if piece == " " else max(1, -(-len(piece) // 8))
         else:
             total += 1
     return total
