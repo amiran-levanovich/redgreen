@@ -178,6 +178,59 @@ class TestDocWeights(TmpMixin):
         self.assertIn("agent_docs/core/*.md", v[0].message)
 
 
+# -- C7: the budget table must not fail silently ---------------------------
+#
+# C1 and C4 cannot silently vanish — their inputs are the repo itself. C7's
+# input is a parsed table, so every way that table can go wrong is a way the
+# check disappears while still exiting 0. These pin the loud failures.
+class TestBudgetTableIntegrity(TmpMixin):
+    def test_missing_token_economy_is_a_violation_not_silence(self):
+        self.write(".claude/agents/a.md", "---\nmodel: sonnet\n---\nbody")
+        v = release_audit.check_budget_table(self.root)
+        self.assertEqual([x.check for x in v], ["C7"])
+        self.assertIn("TOKEN_ECONOMY.md", v[0].message + v[0].path)
+
+    def test_budget_cell_with_trailing_prose_is_rejected_not_concatenated(self):
+        # "600 (was 500)" must not silently become 600500, which disables the row.
+        self.assertEqual(release_audit.parse_budgets(
+            "## 5\n| `a/*.md` | 600 (was 500) |\n## 6"), [])
+
+    def test_malformed_budget_row_is_reported(self):
+        self.write("TOKEN_ECONOMY.md", "## 5\n| `a/*.md` | 600 (was 500) |\n## 6")
+        v = release_audit.check_budget_table(self.root)
+        self.assertEqual(len(v), 1)
+        self.assertIn("a/*.md", v[0].message)
+
+    def test_thousands_separator_still_parses(self):
+        self.assertEqual(release_audit.parse_budgets(
+            "## 5\n| `a/*.md` | 1,150 |\n## 6"), [("a/*.md", 1150)])
+
+    def test_well_formed_table_is_clean(self):
+        self.write("TOKEN_ECONOMY.md", "## 5\n| `a/*.md` | 600 |\n## 6")
+        self.assertEqual(release_audit.check_budget_table(self.root), [])
+
+
+class TestDocWeightsAuditOk(TmpMixin):
+    """§6 documents `audit-ok: C7`; it has to actually do something."""
+
+    def test_audit_ok_marker_skips_c7(self):
+        self.write("agent_docs/core/quickref.md",
+                   "word " * 10 + "\n<!-- audit-ok: C7 — deliberately long -->")
+        budgets = [("agent_docs/core/*.md", 5)]
+        self.assertEqual(release_audit.check_doc_weights(budgets, self.root), [])
+
+    def test_unmarked_file_still_flags(self):
+        self.write("agent_docs/core/quickref.md", "word " * 10)
+        budgets = [("agent_docs/core/*.md", 5)]
+        self.assertEqual(len(release_audit.check_doc_weights(budgets, self.root)), 1)
+
+    def test_marker_for_another_check_does_not_skip_c7(self):
+        self.write("agent_docs/core/quickref.md",
+                   "word " * 10 + "\n<!-- audit-ok: C4 — different check -->")
+        budgets = [("agent_docs/core/*.md", 5)]
+        self.assertEqual(len(release_audit.check_doc_weights(budgets, self.root)), 1)
+
+
 # -- run_audit + main ------------------------------------------------------
 class TestMain(TmpMixin):
     def _repo(self, model="sonnet"):
