@@ -10,7 +10,7 @@ The cost that binds is context, not money. A single Ruby feature loads the route
 
 ## 1. The failure taxonomy
 
-Class numbers are shared with the sibling `dossier` repo on purpose, so the two vocabularies interoperate. Not every class applies here, and note one divergence: dossier's C7 still budgets in **words**, this one in **tokens**. Same class, different unit — do not copy a number between the two repos.
+Class numbers are shared with the sibling `dossier` repo on purpose, so the two vocabularies interoperate. Not every class applies here. Both repos budget C7 in estimated tokens and share the same `estimate_tokens` implementation, so the class means the same thing in each — but the numbers are repo-specific and are not interchangeable.
 
 | # | Class | Mechanism | Smell |
 |---|-------|-----------|-------|
