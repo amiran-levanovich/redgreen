@@ -49,6 +49,7 @@ _LOOP_TRIGGER = re.compile(r"re-review|re-verify|fix round|relaunch|respawn", re
 _CONTINUATION = re.compile(r"SendMessage|continu", re.IGNORECASE)
 
 _BACKTICKED = re.compile(r"`([^`]+)`")
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _SECTION5 = re.compile(r"^##\s*5\b")
 _NEXT_SECTION = re.compile(r"^##\s")
 _BUDGET_CELL = re.compile(r"^\d{1,3}(?:[,\s]\d{3})*$|^\d+$")
@@ -63,7 +64,16 @@ class Violation:
 
 
 def _audit_ok(text: str, check: str) -> bool:
-    return re.search(rf"audit-ok:[^\n]*\b{check}\b", text) is not None
+    """A file opts out of one check with an `audit-ok: <CHECK>` marker.
+
+    The marker only counts inside an HTML comment. Unanchored it matched
+    anywhere, so prose merely mentioning it silenced the check — and
+    TOKEN_ECONOMY.md teaches maintainers to write that exact string, which
+    would let a doc explaining the opt-out exempt itself from the check it was
+    explaining.
+    """
+    pattern = re.compile(rf"audit-ok:[^\n]*\b{re.escape(check)}\b")
+    return any(pattern.search(comment) for comment in _HTML_COMMENT.findall(text))
 
 
 def estimate_tokens(text: str) -> int:
