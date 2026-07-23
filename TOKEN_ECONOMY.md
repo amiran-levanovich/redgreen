@@ -85,6 +85,7 @@ Budgets are set from measured counts with modest headroom, so they bite on drift
 
 C2, C5 and C6 stay judgment calls — no script can see whether an instruction *implies* a per-item loop. They are caught by the §4 checklist at review time.
 
+
 ## 7. Fixed-issue log (regression markers)
 
 Recognize regressions by knowing what already burned us.
@@ -92,3 +93,12 @@ Recognize regressions by knowing what already burned us.
 - **v4.1.0** — Phase-4 re-review rounds respawned `diff-reviewer` instead of continuing it, so every round re-read the diff and playbooks cold (C4) → SendMessage continuation became the default, with the post-fan-out confirmation pass the one deliberate fresh launch. In the same pass: `diff-reviewer` read whole large files rather than the enclosing class and callers (C5); `rubocop-fixer`/`ruff-fixer` swept repo-wide instead of the offenses named in the prompt (C2); `workflow-init`'s identity scan read every file of a large app rather than sampling central models and schema tables (C2).
 - **v4.2.0** — `diff-reviewer` ran on `model: inherit` (C1), so diff review silently used whatever tier the session had → pinned to `opus`, deliberately, because diff review is the one place in this kit where the judgment is worth the tier. Found by `release_audit` C1 on its first run.
 - **v4.3.0** — the helper layer shipped in v4.2.0 with no call site, so it cost maintenance and returned nothing until `coding_workflow.md` invoked it. Not a cost class as such, but the same producer/consumer gap worth naming: a helper nothing calls is pure overhead.
+
+## 8. What deliberately stays on the model
+
+The helper layer replaces steps that are mechanism. Two candidates were assessed and rejected, recorded here so they are not re-proposed:
+
+- **Lint-residual counting.** Needs a per-language toolchain binding to know the command, and the pre-commit gate already blocks on dirty lint. The helper would reduce to "run the command you were handed and count lines", which costs the model almost nothing.
+- **TDD red/green fact.** The exit code is already in front of the model the moment it runs the suite. Wrapping it adds a layer without removing a derivation, and the part that matters — whether a test failed *for the right reason* — is judgment either way.
+
+The rule that decided both: a helper earns its place by removing a derivation the model would otherwise redo, not by relaying a fact it already has.

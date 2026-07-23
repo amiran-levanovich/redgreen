@@ -65,6 +65,8 @@ agent_docs/                       # Knowledge base — single source of truth, r
 scripts/                          # Deterministic helper layer (stdlib Python, tested)
 ├── review_scope.py              # Phase-4 review scale: diff size → combined vs fan-out
 ├── commit_lint.py               # Conventional Commit subject validator
+├── feature_state.py             # Feature-doc loop state; --sweep finds docs left behind
+├── actual_state.py              # Checked git/CI state in one call, for "act on checked state"
 ├── release_audit.py             # Release gate: C1 (no model: inherit) + C4 (loop continuation) + C7 (doc-weight budgets)
 └── tests/                       # stdlib unittest, incl. subprocess tests of both hooks
 
@@ -106,7 +108,7 @@ TOKEN_ECONOMY.md                  # Cost-maintenance doc; its §5 table is the d
 
 **`scripts/` — the deterministic helper layer.** The hooks *enforce*; these helpers *advise*. Small, dependency-free Python for the workflow's mechanical, no-judgment coordination steps, so token spend goes to judgment rather than bookkeeping: `review_scope.py` computes the Phase-4 review scale (parses `git diff --stat`, excludes `docs/`/lockfiles, picks combined vs per-dimension fan-out at ~200 lines) so the dispatch is a fact, not a guess; `commit_lint.py` validates a Conventional Commit subject; `release_audit.py` is the release gate (no agent on `model: inherit`; review-loop docs name continuation; every per-run doc inside its `TOKEN_ECONOMY.md` §5 word budget). They make **no** review or design judgment — that stays with the agents. The kit itself ships with a stdlib `unittest` suite — including subprocess characterization tests that lock the two hooks' behavior — run by CI on every PR.
 
-`coding_workflow.md` invokes them at the point of use: `review_scope.py` when sizing the Phase-4 review, `commit_lint.py` when writing a commit subject. It writes them as `<scripts>/…`, resolved beside the `agent_docs/` it was read from, so the same instruction works whether the kit was installed as a plugin or copied in.
+`coding_workflow.md` invokes them at the point of use: `review_scope.py` when sizing the Phase-4 review, `commit_lint.py` when writing a commit subject, `feature_state.py` when resuming a feature, `actual_state.py` when a claimed git or CI state has to be checked before anything builds on it. `feature_closeout.md` uses `feature_state.py --sweep` to catch feature docs left behind by a skipped close-out. It writes them as `<scripts>/…`, resolved beside the `agent_docs/` it was read from, so the same instruction works whether the kit was installed as a plugin or copied in.
 
 ### Onboarding: `workflow-init`
 
