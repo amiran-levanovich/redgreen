@@ -104,6 +104,44 @@ class TestCollect(unittest.TestCase):
         self.assertEqual(st["branch"], "feature/order-cancellation")
 
 
+class TestStaleness(unittest.TestCase):
+    """`behind` against an unfetched local main can confirm the very claim
+    ("the branch is up to date") this helper exists to disprove. The snapshot
+    has to say whether it is comparing against fresh refs."""
+
+    def test_fetches_before_comparing_and_says_so(self):
+        seen = []
+
+        def runner(cmd):
+            seen.append(" ".join(cmd))
+            return fake_runner(BRANCH_FEATURE)(cmd)
+
+        st = actual_state.collect(runner=runner)
+        self.assertTrue(any("fetch" in c for c in seen))
+        self.assertTrue(st["fetched"])
+
+    def test_failed_fetch_reports_unfetched_rather_than_pretending(self):
+        def runner(cmd):
+            if "fetch" in cmd:
+                return (1, "")
+            return fake_runner(BRANCH_FEATURE)(cmd)
+
+        st = actual_state.collect(runner=runner)
+        self.assertFalse(st["fetched"])
+        self.assertEqual(st["ahead"], 3)  # still reported, just not authoritative
+
+    def test_no_fetch_flag_skips_the_network(self):
+        seen = []
+
+        def runner(cmd):
+            seen.append(" ".join(cmd))
+            return fake_runner(BRANCH_FEATURE)(cmd)
+
+        st = actual_state.collect(runner=runner, fetch=False)
+        self.assertFalse(any("fetch" in c for c in seen))
+        self.assertFalse(st["fetched"])
+
+
 class TestMain(unittest.TestCase):
     def run_main(self, argv, runner):
         out, err = io.StringIO(), io.StringIO()

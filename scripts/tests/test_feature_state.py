@@ -112,6 +112,58 @@ class TestReadState(TmpMixin):
         self.assertEqual(self.state()["pacing"], "per-cycle")
 
 
+class TestWrongAnswersAreWorseThanNone(TmpMixin):
+    """The caller acts on these, so a wrong answer beats an empty one for harm.
+
+    `coding_workflow.md` never lets the loop end with an open finding, so a
+    helper that reports `last_clean=True` while a BLOCKER is open causes the
+    exact failure the rule exists to prevent.
+    """
+
+    def state(self, text):
+        return feature_state.read_state(self.write("docs/features/f.md", text))
+
+    LOG = "## Feature: x\n**Branch:** feature/x\n\n### Review log\n"
+
+    def test_findings_nested_under_a_round_header_are_seen(self):
+        # The shape Phase 4 step 3 prescribes: "round number, then a
+        # severity-ordered list".
+        st = self.state(self.LOG + "- round 1: clean\n- round 2\n"
+                        "  - BLOCKER app/x.rb:10 — nil deref — add a guard\n")
+        self.assertEqual(st["round"], 2)
+        self.assertFalse(st["last_clean"])
+        self.assertEqual(st["open_findings"],
+                         ["BLOCKER app/x.rb:10 — nil deref — add a guard"])
+
+    def test_prose_beginning_with_clean_is_not_clean(self):
+        st = self.state(self.LOG + "- round 2: clean except the logging nit\n")
+        self.assertFalse(st["last_clean"])
+        self.assertEqual(st["open_findings"], ["clean except the logging nit"])
+
+    def test_bare_clean_is_clean(self):
+        self.assertTrue(self.state(self.LOG + "- round 3: clean\n")["last_clean"])
+
+    def test_confirmation_pass_is_clean(self):
+        self.assertTrue(
+            self.state(self.LOG + "- round 3: clean (confirmation)\n")["last_clean"])
+
+    def test_round_header_with_nothing_under_it_is_not_clean(self):
+        # An opened round that recorded nothing is in progress, not clean.
+        st = self.state(self.LOG + "- round 1: clean\n- round 2\n")
+        self.assertEqual(st["round"], 2)
+        self.assertFalse(st["last_clean"])
+
+    def test_fenced_code_blocks_are_not_parsed(self):
+        # The feature-doc template itself is a fenced block full of `- [ ]`
+        # lines, so any doc quoting it would otherwise be poisoned.
+        st = self.state("## Feature: y\n\n```\n### Task list\n- [ ] spec: TEMPLATE\n"
+                        "### Review log\n- round 9: clean\n```\n\n"
+                        "### Task list\n- [ ] spec: real\n")
+        self.assertEqual(st["next_task"], "spec: real")
+        self.assertEqual(st["tasks_total"], 1)
+        self.assertEqual(st["round"], 0)
+
+
 class TestSweep(TmpMixin):
     """G: docs/features/ must list only in-flight work."""
 
@@ -126,6 +178,31 @@ class TestSweep(TmpMixin):
 
     def test_no_features_dir_is_clean(self):
         self.assertEqual(feature_state.sweep(self.root, merged_branches={"x"}), [])
+
+    def test_merged_branch_deleted_upstream_is_still_caught(self):
+        # GitHub auto-deletes merged branches, so `git branch --merged` goes
+        # blind exactly when the sweep matters most. The merged-PR list covers it.
+        self.write("docs/features/gone.md", DOC)
+        stale = feature_state.sweep(self.root, merged_branches={"feature/order-cancellation"})
+        self.assertEqual([p.name for p in stale], ["gone.md"])
+
+    def test_merged_branches_combines_git_and_gh(self):
+        def runner(cmd):
+            if cmd[0] == "git":
+                return (0, "main\n")
+            return (0, '[{"headRefName":"feature/deleted-after-merge"}]')
+        self.assertEqual(
+            feature_state.merged_branches(self.root, runner=runner),
+            {"main", "feature/deleted-after-merge"},
+        )
+
+    def test_merged_branches_survives_gh_being_absent(self):
+        def runner(cmd):
+            if cmd[0] == "gh":
+                raise FileNotFoundError("gh")
+            return (0, "main\nfeature/x\n")
+        self.assertEqual(feature_state.merged_branches(self.root, runner=runner),
+                         {"main", "feature/x"})
 
     def test_doc_without_a_branch_line_is_never_stale(self):
         self.write("docs/features/odd.md", "## Feature: x\n\n### Task list\n- [ ] spec: y\n")
