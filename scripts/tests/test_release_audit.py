@@ -125,10 +125,49 @@ class TestParseBudgets(unittest.TestCase):
         self.assertEqual(budgets[".claude/skills/workflow-init/SKILL.md"], 1150)
 
 
-class TestWordCount(unittest.TestCase):
-    def test_matches_wc_w(self):
-        self.assertEqual(release_audit.word_count("one two three"), 3)
-        self.assertEqual(release_audit.word_count("  spaced \n out\ttokens "), 3)
+class TestEstimateTokens(unittest.TestCase):
+    """Budgets are in tokens because tokens are what a run actually pays.
+
+    No stdlib tokenizer exists and `scripts/` takes no dependencies, so this is
+    a documented estimate. What it must be: deterministic, monotonic, anchored
+    to the known ~1.3 tokens-per-word ratio for English prose, and — the whole
+    reason for moving off word counts — sensitive to density, so a line of
+    backticked paths costs more than a line of prose with the same word count.
+    """
+
+    PROSE = ("The quick brown fox jumps over the lazy dog and then considers "
+             "whether the arrangement was truly necessary at all.")
+    DENSE = "| `agent_docs/*/building_the_project.md` (each pack) | 1,500 |"
+
+    def test_empty_is_zero(self):
+        self.assertEqual(release_audit.estimate_tokens(""), 0)
+
+    def test_deterministic(self):
+        self.assertEqual(release_audit.estimate_tokens(self.PROSE),
+                         release_audit.estimate_tokens(self.PROSE))
+
+    def test_monotonic(self):
+        more = release_audit.estimate_tokens(self.PROSE + " one more clause here")
+        self.assertGreater(more, release_audit.estimate_tokens(self.PROSE))
+
+    def test_prose_lands_near_the_known_ratio(self):
+        ratio = release_audit.estimate_tokens(self.PROSE) / len(self.PROSE.split())
+        self.assertGreater(ratio, 1.1)
+        self.assertLess(ratio, 1.6)
+
+    def test_dense_markup_costs_more_per_word_than_prose(self):
+        # The point of the switch: word count says this line is cheap, and it is not.
+        prose_ratio = release_audit.estimate_tokens(self.PROSE) / len(self.PROSE.split())
+        dense_ratio = release_audit.estimate_tokens(self.DENSE) / len(self.DENSE.split())
+        self.assertGreater(dense_ratio, prose_ratio * 2)
+
+    def test_long_words_cost_more_than_short_ones(self):
+        self.assertGreater(release_audit.estimate_tokens("internationalization"),
+                           release_audit.estimate_tokens("cat"))
+
+    def test_newlines_are_counted(self):
+        self.assertGreater(release_audit.estimate_tokens("a\n\n\nb"),
+                           release_audit.estimate_tokens("a b"))
 
 
 class TestDocWeights(TmpMixin):
