@@ -150,6 +150,22 @@ class TestEstimateTokens(unittest.TestCase):
         more = release_audit.estimate_tokens(self.PROSE + " one more clause here")
         self.assertGreater(more, release_audit.estimate_tokens(self.PROSE))
 
+    def test_whitespace_is_not_free(self):
+        # A budget with a zero-cost character class can be padded around.
+        self.assertGreater(release_audit.estimate_tokens(" " * 10000), 0)
+        self.assertGreater(release_audit.estimate_tokens("\t" * 500), 0)
+
+    def test_monotonic_under_whitespace_too(self):
+        # The property has to hold for all text, not just the text that is words.
+        padded = release_audit.estimate_tokens("a" + " " * 5000 + "b")
+        self.assertGreater(padded, release_audit.estimate_tokens("a b"))
+
+    def test_single_spaces_between_words_stay_free(self):
+        # BPE folds a leading space into the following token, so ordinary prose
+        # must not be surcharged for being spaced.
+        self.assertEqual(release_audit.estimate_tokens("alpha beta gamma"),
+                         release_audit.estimate_tokens("alpha|beta|gamma") - 2)
+
     def test_prose_lands_near_the_known_ratio(self):
         ratio = release_audit.estimate_tokens(self.PROSE) / len(self.PROSE.split())
         self.assertGreater(ratio, 1.1)
