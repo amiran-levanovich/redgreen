@@ -3,11 +3,14 @@
 
 Run: python3 -m unittest discover scripts/tests
 
-Stdlib only. redgreen gets the two checks that fit a coding kit:
+Stdlib only. redgreen gets the three checks that fit a coding kit:
   C1  no agent runs on `model: inherit` (a model-tier leak)
   C4  a doc with review-loop language names continuation (continue, don't respawn)
-C3 (web-search budget) and C7 (doc-weight budgets) are dossier-specific — redgreen
-has no bounded-research loop and no TOKEN_ECONOMY.md — so they are not ported.
+  C7  each budgeted doc is at or under its TOKEN_ECONOMY.md §5 budget
+The §5 budgets are parsed FROM TOKEN_ECONOMY.md so the doc stays the single source
+of truth (the script never hard-codes a number). C3 (web-search budget) and C2
+(per-item read loops) are not ported — no bounded-research loop here, and C2's
+trigger words are too common in a doc set this size to flag usefully.
 """
 
 import io
@@ -77,11 +80,171 @@ class TestLoopContinuation(TmpMixin):
         self.assertEqual(release_audit.check_loop_continuation(self.root), [])
 
 
+# -- C7: doc-weight budgets ------------------------------------------------
+#
+# The budgets are parsed from TOKEN_ECONOMY.md §5, never hard-coded here, so
+# these tests also pin the single-source-of-truth mechanism.
+TOKEN_ECON_SAMPLE = """\
+# Token Economy
+
+## 3. Budgets
+
+| Metric | Target | Hard ceiling |
+|---|---|---|
+| diff-reviewer, first pass | <= 15 tool calls | 20 |
+
+## 5. Doc weight budgets
+
+Some prose about the sweep.
+
+| File | Budget (words) |
+|---|---|
+| `.claude/skills/*/SKILL.md` (each) | 300 |
+| `.claude/skills/workflow-init/SKILL.md` (one-time) | 1,150 |
+| `agent_docs/*/building_the_project.md` (each) | 1,500 |
+| `agent_docs/ruby/*.md` (each) | 1,000 |
+
+## 6. Release audit
+"""
+
+
+class TestParseBudgets(unittest.TestCase):
+    def test_parses_only_section5_backticked_rows(self):
+        budgets = dict(release_audit.parse_budgets(TOKEN_ECON_SAMPLE))
+        self.assertEqual(budgets[".claude/skills/*/SKILL.md"], 300)
+        self.assertEqual(budgets["agent_docs/ruby/*.md"], 1000)
+
+    def test_excludes_section3_prose_rows(self):
+        globs = [g for g, _ in release_audit.parse_budgets(TOKEN_ECON_SAMPLE)]
+        # "diff-reviewer, first pass" has no backticked path -> not a doc budget.
+        self.assertTrue(all("diff-reviewer" not in g for g in globs))
+        self.assertEqual(len(globs), 4)
+
+    def test_strips_thousands_separator(self):
+        budgets = dict(release_audit.parse_budgets(TOKEN_ECON_SAMPLE))
+        self.assertEqual(budgets[".claude/skills/workflow-init/SKILL.md"], 1150)
+
+
+class TestWordCount(unittest.TestCase):
+    def test_matches_wc_w(self):
+        self.assertEqual(release_audit.word_count("one two three"), 3)
+        self.assertEqual(release_audit.word_count("  spaced \n out\ttokens "), 3)
+
+
+class TestDocWeights(TmpMixin):
+    def budgets(self):
+        return [("agent_docs/core/*.md", 5), ("agent_docs/core/coding_workflow.md", 20)]
+
+    def test_flags_over_budget(self):
+        self.write("agent_docs/core/quickref.md", "one two three four five six")  # 6 > 5
+        v = release_audit.check_doc_weights(self.budgets(), self.root)
+        self.assertEqual([x.check for x in v], ["C7"])
+        self.assertIn("quickref.md", v[0].path)
+
+    def test_clean_when_under_budget(self):
+        self.write("agent_docs/core/quickref.md", "one two three")
+        self.assertEqual(release_audit.check_doc_weights(self.budgets(), self.root), [])
+
+    def test_more_specific_row_wins(self):
+        # 10 words: over the *.md group budget of 5, under its own row's 20.
+        self.write("agent_docs/core/coding_workflow.md", "word " * 10)
+        self.assertEqual(release_audit.check_doc_weights(self.budgets(), self.root), [])
+
+    def test_specific_row_still_flags_when_it_is_exceeded(self):
+        self.write("agent_docs/core/coding_workflow.md", "word " * 25)  # 25 > 20
+        v = release_audit.check_doc_weights(self.budgets(), self.root)
+        self.assertEqual(len(v), 1)
+        self.assertIn("coding_workflow.md", v[0].message + v[0].path)
+        self.assertIn("budget 20", v[0].message)
+
+    def test_group_row_still_applies_to_uncarved_files(self):
+        self.write("agent_docs/core/coding_workflow.md", "word " * 10)   # own row, ok
+        self.write("agent_docs/core/quickref.md", "word " * 10)          # group row, over
+        v = release_audit.check_doc_weights(self.budgets(), self.root)
+        self.assertEqual([x.path.split("/")[-1] for x in v], ["quickref.md"])
+
+    def test_wildcard_count_beats_pattern_length(self):
+        # One wildcard beats two, even though the two-wildcard pattern is longer.
+        budgets = [("agent_docs/*/building_the_project.md", 20), ("agent_docs/*/*.md", 5)]
+        self.write("agent_docs/ruby/building_the_project.md", "word " * 10)
+        self.assertEqual(release_audit.check_doc_weights(budgets, self.root), [])
+
+    def test_missing_budgeted_file_is_not_a_violation(self):
+        self.assertEqual(release_audit.check_doc_weights(self.budgets(), self.root), [])
+
+    def test_message_names_the_governing_row(self):
+        self.write("agent_docs/core/quickref.md", "word " * 10)
+        v = release_audit.check_doc_weights(self.budgets(), self.root)
+        self.assertIn("agent_docs/core/*.md", v[0].message)
+
+
+# -- C7: the budget table must not fail silently ---------------------------
+#
+# C1 and C4 cannot silently vanish — their inputs are the repo itself. C7's
+# input is a parsed table, so every way that table can go wrong is a way the
+# check disappears while still exiting 0. These pin the loud failures.
+class TestBudgetTableIntegrity(TmpMixin):
+    def test_missing_token_economy_is_a_violation_not_silence(self):
+        self.write(".claude/agents/a.md", "---\nmodel: sonnet\n---\nbody")
+        v = release_audit.check_budget_table(self.root)
+        self.assertEqual([x.check for x in v], ["C7"])
+        self.assertIn("TOKEN_ECONOMY.md", v[0].message + v[0].path)
+
+    def test_budget_cell_with_trailing_prose_is_rejected_not_concatenated(self):
+        # "600 (was 500)" must not silently become 600500, which disables the row.
+        self.assertEqual(release_audit.parse_budgets(
+            "## 5\n| `a/*.md` | 600 (was 500) |\n## 6"), [])
+
+    def test_malformed_budget_row_is_reported(self):
+        self.write("TOKEN_ECONOMY.md", "## 5\n| `a/*.md` | 600 (was 500) |\n## 6")
+        v = release_audit.check_budget_table(self.root)
+        self.assertEqual(len(v), 1)
+        self.assertIn("a/*.md", v[0].message)
+
+    def test_thousands_separator_still_parses(self):
+        self.assertEqual(release_audit.parse_budgets(
+            "## 5\n| `a/*.md` | 1,150 |\n## 6"), [("a/*.md", 1150)])
+
+    def test_well_formed_table_is_clean(self):
+        self.write("TOKEN_ECONOMY.md", "## 5\n| `a/*.md` | 600 |\n## 6")
+        self.assertEqual(release_audit.check_budget_table(self.root), [])
+
+
+class TestDocWeightsAuditOk(TmpMixin):
+    """§6 documents `audit-ok: C7`; it has to actually do something."""
+
+    def test_audit_ok_marker_skips_c7(self):
+        self.write("agent_docs/core/quickref.md",
+                   "word " * 10 + "\n<!-- audit-ok: C7 — deliberately long -->")
+        budgets = [("agent_docs/core/*.md", 5)]
+        self.assertEqual(release_audit.check_doc_weights(budgets, self.root), [])
+
+    def test_unmarked_file_still_flags(self):
+        self.write("agent_docs/core/quickref.md", "word " * 10)
+        budgets = [("agent_docs/core/*.md", 5)]
+        self.assertEqual(len(release_audit.check_doc_weights(budgets, self.root)), 1)
+
+    def test_marker_for_another_check_does_not_skip_c7(self):
+        self.write("agent_docs/core/quickref.md",
+                   "word " * 10 + "\n<!-- audit-ok: C4 — different check -->")
+        budgets = [("agent_docs/core/*.md", 5)]
+        self.assertEqual(len(release_audit.check_doc_weights(budgets, self.root)), 1)
+
+
 # -- run_audit + main ------------------------------------------------------
 class TestMain(TmpMixin):
     def _repo(self, model="sonnet"):
         self.write(".claude/agents/reviewer.md",
                    f"---\nmodel: {model}\n---\nRe-review continues via SendMessage.")
+        # A clean repo now needs a budget source: C7 treats a missing
+        # TOKEN_ECONOMY.md as a violation rather than skipping silently.
+        self.write("TOKEN_ECONOMY.md", "## 5\n\n| File | Budget |\n|---|---|\n| `.claude/agents/*.md` | 800 |\n\n## 6\n")
+
+    def test_missing_budget_source_fails_the_gate(self):
+        self.write(".claude/agents/reviewer.md", "---\nmodel: sonnet\n---\nbody")
+        code, _, err = self.run_main(["--root", str(self.root)])
+        self.assertEqual(code, 1)
+        self.assertIn("C7", err)
 
     def run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()
