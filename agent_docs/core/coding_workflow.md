@@ -39,7 +39,7 @@ Each prints its human-readable report to **stderr**, keeping stdout free for `--
 *   Branch from an up-to-date `main`: `<type>/<short-kebab-description>` — e.g. `feature/order-cancellation`, `fix/nil-gateway-timeout`. Single-purpose, short-lived (days, not weeks); rebase on `main` if it drifts.
 *   Merge back via pull request only — never locally. Open the PR when every TDD loop is done, the suite is green, and the Phase 4 review is clean.
 *   **After the merge**, run `core/feature_closeout.md` — the feature doc is working state and must not outlive its feature.
-*   **Act on checked state, not claims.** A claimed git or CI state — "merged", "CI is green", "already pushed", "the branch is up to date" — gets verified against the real system (`gh pr view`, `git fetch` + log, the CI run itself) before anything builds on it, whether the claim came from the user, an agent's report, or your own memory of earlier in the session. Symmetrically, report an action as done only after its command confirmed success (exit 0, the state visibly changed) — never on the intention to have done it. `python3 <scripts>/actual_state.py` answers branch, divergence, PR and CI in one call; no helper → run those commands yourself.
+*   **Act on checked state, not claims.** A claimed git or CI state — "merged", "CI is green", "already pushed", "the branch is up to date" — gets verified against the real system (`gh pr view`, `git fetch` + log, the CI run itself) before anything builds on it, whether the claim came from the user, an agent's report, or your own memory of earlier in the session. Symmetrically, report an action as done only after its command confirmed success (exit 0, the state visibly changed) — never on the intention to have done it. `python3 <scripts>/actual_state.py` answers all of that in one call; no helper → run the commands.
 
 ### Commit messages — Conventional Commits
 `<type>(<scope>): <description>`, standard types (`feat` | `fix` | `test` | `refactor` | `chore` | `docs` | `perf`); TDD Step 3 failing-test commits use `test`. Hard rules: **subject ≤ 60 characters** (reword until it fits); description lowercase, imperative mood, no trailing period; breaking change → `!` after the type (`feat(api)!: …`).
@@ -56,7 +56,7 @@ Check a subject before committing: `python3 <scripts>/commit_lint.py --message "
 
 ### Feature Planning Gate (mandatory before every feature)
 
-**Resume check first:** if `docs/features/<feature>.md` exists, load it, honor every logged decision and constraint as an active commitment, and continue from the first unchecked task — do not re-plan. `python3 <scripts>/feature_state.py <doc>` reports the next task, the review round and any open findings; no helper → read the doc.
+**Resume check first:** if `docs/features/<feature>.md` exists, load it, honor every logged decision and constraint as an active commitment, and continue from the first unchecked task — do not re-plan. `python3 <scripts>/feature_state.py <doc>` reports next task, round and open findings; no helper → read the doc.
 
 **Load lessons:** if `docs/lessons.md` exists, surface its entries relevant to this feature as soft guidance. Missing file — continue silently.
 
@@ -79,7 +79,14 @@ For a new feature, decompose it into atomic tasks — each mapping to a single s
 
 ### Open questions
 - <unresolved item, and what it blocks>
+
+### Review log
+- round <n>: clean | clean (confirmation)
+- round <n>
+  - <file:line — problem — proposed fix>
 ```
+
+Clean means the entry is the bare word `clean`; anything else is open.
 
 Keep the doc tight: one line per decision/trap entry; consolidate any section past ~10 entries; a doc needing more than ~80 lines usually means the feature should be split.
 
@@ -139,7 +146,7 @@ Repeat until a logged clean pass. **Re-review rounds continue the same reviewer(
 
 1. **Review** — a full pass: all four dimensions, at the dispatch mode the diff size picked.
 2. **No findings?** Record "round N: clean" in the feature doc's `### Review log` — an unlogged clean round doesn't count — then open the PR.
-3. **Findings?** **Record them first** in the Review log (round number, then a severity-ordered list: `file:line — problem — proposed fix`), then report them to the user. Never start editing before recording — the log is what lets a resumed session know which round it is in and which findings are open; the conversation does not carry loop state.
+3. **Findings?** **Record them first** in the Review log (round number, then a severity-ordered list: `file:line — problem — proposed fix`), then report them to the user. `feature_state.py` reads these back on resume. Never start editing before recording — the log is what lets a resumed session know which round it is in and which findings are open; the conversation does not carry loop state.
 4. **Fix** each finding on the feature branch. A genuine judgment call (public-interface refactor, security trade-off, two valid designs) → AskUserQuestion before fixing. ❌ Never weaken or delete a committed spec to clear a finding — a behaviour-changing fix goes through its own test-first cycle. Re-run the relevant specs and the Phase 3 gate so fixes are green and committed; record non-obvious decisions in the feature doc.
 5. **Re-review — scoped to what the fixes could have broken:**
     *   The round had a **BLOCKER/MAJOR finding, or any fix was cross-cutting** (public interface, schema, code shared beyond the fixed spot) → back to step 1, full pass — a significant fix can introduce a finding in any dimension.

@@ -56,13 +56,24 @@ def _rollup_state(checks: list[dict]) -> str:
     return "passing"
 
 
-def collect(runner=subprocess_runner, base: str = "main") -> dict:
-    """Snapshot branch, divergence, working tree, PR and CI in one call."""
+def collect(runner=subprocess_runner, base: str = "main", fetch: bool = True) -> dict:
+    """Snapshot branch, divergence, working tree, PR and CI in one call.
+
+    Fetches first by default. Against an unfetched local `main`, `behind` can
+    read 0 for a branch that is well behind — which would confirm exactly the
+    "the branch is up to date" claim this helper exists to check. When the fetch
+    cannot run, the numbers are still reported but `fetched` says they are local
+    only, so the caller knows how much to trust them.
+    """
     state = {
         "branch": None, "on_main": False, "clean_tree": True,
-        "ahead": 0, "behind": 0, "base": base,
+        "ahead": 0, "behind": 0, "base": base, "fetched": False,
         "pr_state": None, "merged": False, "mergeable": None, "ci": "unknown",
     }
+
+    if fetch:
+        code, _ = _try(runner, ["git", "fetch", "--quiet"])
+        state["fetched"] = code == 0
 
     code, out = _try(runner, ["git", "rev-parse", "--abbrev-ref", "HEAD"])
     if code == 0:
@@ -97,18 +108,20 @@ def _report(s: dict) -> str:
     return (
         f"ACTUAL-STATE  branch={s['branch']}  on_{s['base']}={s['on_main']}  "
         f"clean_tree={s['clean_tree']}\n"
-        f"  ahead={s['ahead']}  behind={s['behind']}  pr={pr}  "
-        f"merged={s['merged']}  ci={s['ci']}"
+        f"  ahead={s['ahead']}  behind={s['behind']}  fetched={s['fetched']}  "
+        f"pr={pr}  merged={s['merged']}  ci={s['ci']}"
     )
 
 
 def main(argv=None, runner=subprocess_runner) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", default="main", help="base branch (default: main)")
+    ap.add_argument("--no-fetch", action="store_true",
+                    help="skip the fetch; ahead/behind then reflect local refs only")
     ap.add_argument("--json", action="store_true", help="emit JSON on stdout")
     args = ap.parse_args(argv)
 
-    state = collect(runner=runner, base=args.base)
+    state = collect(runner=runner, base=args.base, fetch=not args.no_fetch)
     if args.json:
         print(json.dumps(state, indent=1))
     print(_report(state), file=sys.stderr)

@@ -31,10 +31,16 @@ from pathlib import Path
 FEATURES_DIR = "docs/features"
 
 _TASK = re.compile(r"^\s*[-*]\s*\[( |x|X)\]\s*(.+?)\s*$")
-_ROUND = re.compile(r"^\s*[-*]\s*round\s+(\d+)\s*:\s*(.*?)\s*$", re.IGNORECASE)
+_ROUND = re.compile(r"^\s*[-*]\s*round\s+(\d+)\s*:?\s*(.*?)\s*$", re.IGNORECASE)
+_NESTED = re.compile(r"^\s+[-*]\s*(.+?)\s*$")
 _BRANCH = re.compile(r"^\s*\*\*Branch:\*\*\s*(.+?)\s*$", re.IGNORECASE)
 _PACING = re.compile(r"^\s*\*\*Review pacing:\*\*\s*(.+?)\s*$", re.IGNORECASE)
-_CLEAN = re.compile(r"^clean\b", re.IGNORECASE)
+_FENCE = re.compile(r"^\s*(```|~~~)")
+
+# Exact, not a prefix. "clean except the logging nit" is a finding, and reading
+# it as clean would end the loop with an open finding — the one thing Phase 4
+# forbids. Only a bare "clean", optionally noting the confirmation pass, counts.
+_CLEAN = re.compile(r"^clean(\s*\(confirmation\))?\.?$", re.IGNORECASE)
 
 
 def read_state(path: Path) -> dict:
@@ -50,17 +56,36 @@ def read_state(path: Path) -> dict:
 
     state["exists"] = True
     rounds: dict[int, list[str]] = {}
+    current_round: int | None = None
+    fenced = False
+
     for line in path.read_text(encoding="utf-8").splitlines():
+        # The feature-doc template is itself a fenced block full of `- [ ]`
+        # lines, so a doc that quotes it would otherwise be parsed as content.
+        if _FENCE.match(line):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+
         if (m := _BRANCH.match(line)):
-            state["branch"] = m.group(1)
+            state["branch"] = state["branch"] or m.group(1)
             continue
         if (m := _PACING.match(line)):
-            state["pacing"] = m.group(1)
+            state["pacing"] = state["pacing"] or m.group(1)
             continue
         if (m := _ROUND.match(line)):
-            rounds.setdefault(int(m.group(1)), []).append(m.group(2))
+            current_round = int(m.group(1))
+            rounds.setdefault(current_round, [])
+            if m.group(2):
+                rounds[current_round].append(m.group(2))
+            continue
+        if current_round is not None and (m := _NESTED.match(line)):
+            # Phase 4 step 3: "round number, then a severity-ordered list".
+            rounds[current_round].append(m.group(1))
             continue
         if (m := _TASK.match(line)):
+            current_round = None
             state["tasks_total"] += 1
             if m.group(1).lower() == "x":
                 state["tasks_done"] += 1
@@ -71,34 +96,58 @@ def read_state(path: Path) -> dict:
         last = max(rounds)
         state["round"] = last
         entries = rounds[last]
-        state["last_clean"] = all(_CLEAN.match(e) for e in entries)
+        # An opened round that recorded nothing is in progress, not clean.
+        state["last_clean"] = bool(entries) and all(_CLEAN.match(e) for e in entries)
         if not state["last_clean"]:
             state["open_findings"] = [e for e in entries if not _CLEAN.match(e)]
     return state
 
 
-def merged_branches_from_git(root: Path) -> set[str]:
-    """Branches already merged into main. Empty set if git can't answer."""
+def subprocess_runner(cmd: list[str]) -> tuple[int, str]:
+    """Run a command, returning (returncode, stdout). Never raises on failure."""
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=20, check=False)
+    return out.returncode, out.stdout
+
+
+def _try(runner, cmd: list[str]) -> tuple[int, str]:
     try:
-        out = subprocess.run(
-            ["git", "-C", str(root), "branch", "--all", "--merged", "main",
-             "--format=%(refname:short)"],
-            capture_output=True, text=True, timeout=15, check=False,
-        )
+        return runner(cmd)
     except (OSError, subprocess.SubprocessError):
-        return set()
-    if out.returncode != 0:
-        return set()
-    return {b.strip().removeprefix("origin/") for b in out.stdout.splitlines() if b.strip()}
+        return (127, "")
 
 
-def sweep(root: Path, merged_branches: set[str]) -> list[Path]:
+def merged_branches(root: Path, runner=subprocess_runner) -> set[str]:
+    """Branches already merged, from git and from the merged-PR list.
+
+    Both halves matter. GitHub auto-deletes a branch on merge, so
+    `git branch --merged` goes blind exactly when a left-behind feature doc
+    most needs catching; the merged-PR list still remembers the branch name.
+    Either source being unavailable degrades to the other.
+    """
+    names: set[str] = set()
+
+    code, out = _try(runner, ["git", "-C", str(root), "branch", "--all", "--merged",
+                              "main", "--format=%(refname:short)"])
+    if code == 0:
+        names |= {b.strip().removeprefix("origin/") for b in out.splitlines() if b.strip()}
+
+    code, out = _try(runner, ["gh", "pr", "list", "--state", "merged", "--limit", "100",
+                              "--json", "headRefName"])
+    if code == 0 and out.strip():
+        try:
+            names |= {pr["headRefName"] for pr in json.loads(out) if pr.get("headRefName")}
+        except (json.JSONDecodeError, TypeError):
+            pass
+    return names
+
+
+def sweep(root: Path, merged: set[str]) -> list[Path]:
     """Feature docs whose branch already merged — close-out never ran."""
     root = Path(root)
     stale = []
     for doc in sorted((root / FEATURES_DIR).glob("*.md")) if (root / FEATURES_DIR).is_dir() else []:
         branch = read_state(doc)["branch"]
-        if branch and branch in merged_branches:
+        if branch and branch in merged:
             stale.append(doc)
     return stale
 
@@ -126,7 +175,7 @@ def main(argv=None) -> int:
 
     if args.sweep:
         root = Path(args.root)
-        stale = sweep(root, merged_branches_from_git(root))
+        stale = sweep(root, merged_branches(root))
         rel = [p.relative_to(root).as_posix() for p in stale]
         if args.json:
             print(json.dumps({"stale": rel}, indent=1))

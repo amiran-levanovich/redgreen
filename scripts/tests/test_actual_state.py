@@ -36,6 +36,7 @@ BRANCH_FEATURE = {
     "rev-parse --abbrev-ref": (0, "feature/order-cancellation\n"),
     "rev-list --left-right --count": (0, "2\t3\n"),
     "status --porcelain": (0, ""),
+    "fetch": (0, ""),
 }
 
 

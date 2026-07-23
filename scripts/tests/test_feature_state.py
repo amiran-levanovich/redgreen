@@ -169,21 +169,21 @@ class TestSweep(TmpMixin):
 
     def test_flags_doc_whose_branch_already_merged(self):
         self.write("docs/features/done.md", DOC)
-        stale = feature_state.sweep(self.root, merged_branches={"feature/order-cancellation"})
+        stale = feature_state.sweep(self.root, merged={"feature/order-cancellation"})
         self.assertEqual([p.name for p in stale], ["done.md"])
 
     def test_ignores_doc_whose_branch_is_still_open(self):
         self.write("docs/features/wip.md", DOC)
-        self.assertEqual(feature_state.sweep(self.root, merged_branches=set()), [])
+        self.assertEqual(feature_state.sweep(self.root, merged=set()), [])
 
     def test_no_features_dir_is_clean(self):
-        self.assertEqual(feature_state.sweep(self.root, merged_branches={"x"}), [])
+        self.assertEqual(feature_state.sweep(self.root, merged={"x"}), [])
 
     def test_merged_branch_deleted_upstream_is_still_caught(self):
         # GitHub auto-deletes merged branches, so `git branch --merged` goes
         # blind exactly when the sweep matters most. The merged-PR list covers it.
         self.write("docs/features/gone.md", DOC)
-        stale = feature_state.sweep(self.root, merged_branches={"feature/order-cancellation"})
+        stale = feature_state.sweep(self.root, merged={"feature/order-cancellation"})
         self.assertEqual([p.name for p in stale], ["gone.md"])
 
     def test_merged_branches_combines_git_and_gh(self):
@@ -206,7 +206,7 @@ class TestSweep(TmpMixin):
 
     def test_doc_without_a_branch_line_is_never_stale(self):
         self.write("docs/features/odd.md", "## Feature: x\n\n### Task list\n- [ ] spec: y\n")
-        self.assertEqual(feature_state.sweep(self.root, merged_branches={"x"}), [])
+        self.assertEqual(feature_state.sweep(self.root, merged={"x"}), [])
 
 
 class TestMain(TmpMixin):
