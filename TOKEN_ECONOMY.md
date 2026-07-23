@@ -89,7 +89,7 @@ It is a drift detector, not a billing meter. Deterministic, monotonic, and right
    - **C4** every agent/core doc with review-loop language names continuation as the default.
    - **C7** each budgeted doc is at or under its §5 token budget, with the budgets parsed from the table above.
 
-   A doc that deliberately defers detail elsewhere opts out per check with a file-level `<!-- audit-ok: C4 C7 — why -->` marker.
+   A doc opts out of a check with a file-level `<!-- audit-ok: C4 C7 — why -->` marker: for C4 that means the detail lives in another doc, for C7 that the doc is deliberately over budget. It only counts inside an HTML comment, so prose merely mentioning the marker silences nothing.
 2. `python3 -m unittest discover -s scripts/tests` → the helper and hook suites pass.
 3. `bash -n` on both hooks, and JSON validation on both manifests. CI runs all of the above on every PR.
 
