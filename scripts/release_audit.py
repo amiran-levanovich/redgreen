@@ -51,6 +51,7 @@ _CONTINUATION = re.compile(r"SendMessage|continu", re.IGNORECASE)
 _BACKTICKED = re.compile(r"`([^`]+)`")
 _SECTION5 = re.compile(r"^##\s*5\b")
 _NEXT_SECTION = re.compile(r"^##\s")
+_BUDGET_CELL = re.compile(r"^\d{1,3}(?:[,\s]\d{3})*$|^\d+$")
 
 
 @dataclass(frozen=True)
@@ -92,15 +93,69 @@ def parse_budgets(token_economy_text: str) -> list[tuple[str, int]]:
         m = _BACKTICKED.search(cells[0])
         if not m:
             continue  # header, separator, or a non-path row
-        digits = re.sub(r"[^\d]", "", cells[-1])
-        if not digits:
-            continue
-        budgets.append((m.group(1), int(digits)))
+        budget = _parse_budget_cell(cells[-1])
+        if budget is None:
+            continue  # malformed — check_budget_table reports it loudly
+        budgets.append((m.group(1), budget))
     return budgets
 
 
-def _specificity(glob: str) -> tuple[int, int]:
-    """Sort key: fewer wildcards wins, then the longer pattern wins."""
+def _parse_budget_cell(cell: str) -> int | None:
+    """A budget cell is a bare number, thousands separators allowed.
+
+    Strict on purpose. Stripping non-digits would read "600 (was 500)" as
+    600500 — a row that looks fine and silently can never fail.
+    """
+    if not _BUDGET_CELL.match(cell.strip()):
+        return None
+    return int(re.sub(r"[,\s]", "", cell))
+
+
+def budget_table_problems(token_economy_text: str) -> list[str]:
+    """§5 rows that name a path but whose budget cell will not parse."""
+    problems = []
+    in_section = False
+    for line in token_economy_text.splitlines():
+        if _SECTION5.match(line):
+            in_section = True
+            continue
+        if in_section and _NEXT_SECTION.match(line):
+            break
+        if not in_section or not line.lstrip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 2:
+            continue
+        m = _BACKTICKED.search(cells[0])
+        if m and _parse_budget_cell(cells[-1]) is None:
+            problems.append(f"`{m.group(1)}` has an unparseable budget cell {cells[-1]!r}")
+    return problems
+
+
+def check_budget_table(root: Path) -> list[Violation]:
+    """C7's input must fail loudly.
+
+    C1 and C4 read the repo, so they cannot silently vanish. C7 reads a parsed
+    table, so a missing file or a malformed row would otherwise disable the
+    check while the audit still exits 0.
+    """
+    root = Path(root)
+    te = root / TOKEN_ECONOMY
+    if not te.is_file():
+        return [Violation("C7", TOKEN_ECONOMY,
+                          "budget source is missing — C7 cannot run (restore the file, "
+                          "or drop C7 from the §6 checklist)")]
+    return [Violation("C7", TOKEN_ECONOMY, p)
+            for p in budget_table_problems(te.read_text(encoding="utf-8"))]
+
+
+def _specificity_rank(glob: str) -> tuple[int, int]:
+    """Rank a glob by specificity. LOWER rank = more specific.
+
+    Fewer wildcards wins; ties break toward the longer pattern. A tie between
+    two genuinely different rows resolves to whichever appears first in the §5
+    table, since budgets are parsed in document order.
+    """
     return (glob.count("*"), -len(glob))
 
 
@@ -118,18 +173,21 @@ def check_doc_weights(budgets: list[tuple[str, int]], root: Path) -> list[Violat
             if not path.is_file():
                 continue
             current = applicable.get(path)
-            if current is None or _specificity(glob) < _specificity(current[0]):
+            if current is None or _specificity_rank(glob) < _specificity_rank(current[0]):
                 applicable[path] = (glob, budget)
 
     violations = []
     for path in sorted(applicable):
         glob, budget = applicable[path]
-        count = word_count(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        if _audit_ok(text, "C7"):
+            continue
+        count = word_count(text)
         if count > budget:
             rel = path.relative_to(root).as_posix()
             violations.append(Violation(
                 "C7", rel,
-                f"{count} words > budget {budget} from `{glob}` (over by {count - budget})",
+                f"{count} words > budget {budget} from `{glob}` (over by {count - budget}) — cut substance, or add an `audit-ok: C7` marker with the reason",
             ))
     return violations
 
@@ -168,6 +226,7 @@ def run_audit(root: Path) -> list[Violation]:
     return (
         check_model_inherit(root)
         + check_loop_continuation(root)
+        + check_budget_table(root)
         + check_doc_weights(budgets, root)
     )
 

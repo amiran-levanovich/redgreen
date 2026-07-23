@@ -236,6 +236,15 @@ class TestMain(TmpMixin):
     def _repo(self, model="sonnet"):
         self.write(".claude/agents/reviewer.md",
                    f"---\nmodel: {model}\n---\nRe-review continues via SendMessage.")
+        # A clean repo now needs a budget source: C7 treats a missing
+        # TOKEN_ECONOMY.md as a violation rather than skipping silently.
+        self.write("TOKEN_ECONOMY.md", "## 5\n\n| File | Budget |\n|---|---|\n| `.claude/agents/*.md` | 800 |\n\n## 6\n")
+
+    def test_missing_budget_source_fails_the_gate(self):
+        self.write(".claude/agents/reviewer.md", "---\nmodel: sonnet\n---\nbody")
+        code, _, err = self.run_main(["--root", str(self.root)])
+        self.assertEqual(code, 1)
+        self.assertIn("C7", err)
 
     def run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()

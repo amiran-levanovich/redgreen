@@ -29,7 +29,7 @@ Token counts per sub-agent aren't directly exposed, so use proxies.
 3. **Repeat reads of one path.** A path appearing in several calls within one agent is C2 until proven otherwise.
 4. **Doc weight sweep** (repo-side, at release): `python3 scripts/release_audit.py`, which enforces §5 below.
 
-**When a user reports a slow or expensive run:** get the numbers first, map to a class, and only then edit docs. The v4.1.0 fixes were all found this way.
+**When a user reports a slow or expensive run:** get the numbers first, map to a class, and only then edit docs. The v4.1.0 pass was a general audit rather than a response to one report, but the classes it fixed are the ones these proxies surface.
 
 ## 3. Budgets
 
@@ -57,7 +57,7 @@ Apply to **every** PR touching an agent, skill, or `agent_docs/` file. Each rule
 
 These files are read on every run, or on every run in a given language. Keep them at or under budget; `scripts/release_audit.py` enforces this table and parses it *from this file*, so the doc is the single source of truth and the script can never drift from it.
 
-Where two rows match one file, the more specific row wins — fewer wildcards first, then the longer pattern.
+Where two rows match one file, the more specific row wins — fewer wildcards first, then the longer pattern, and an exact tie resolves to whichever row appears first below. A row whose budget cell is anything but a bare number fails the audit loudly rather than being skipped, and so does a missing copy of this file: C7's input is a parsed table, so every way the table can go wrong is a way the check would otherwise disappear at exit 0.
 
 | File | Budget (words) |
 |---|---|
