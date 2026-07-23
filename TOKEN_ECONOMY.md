@@ -2,7 +2,9 @@
 
 Maintenance doc for the `redgreen` repo. The kit's recurring failure mode is not wrong output — it is **correct output that costs too much**: a review loop that re-reads whole files every round, a fixer that sweeps a repo when it was handed three offenses. This doc is the plan for finding those issues, fixing them, and not reintroducing them.
 
-**Why this matters here specifically:** redgreen's docs are loaded on *every* run in *every* project that installs it. A word added to `coding_workflow.md` is a tax paid by every user on every feature, forever. That asymmetry — write once, pay per-run — is what makes doc weight worth a budget rather than a preference.
+**Why this matters here specifically:** redgreen's docs are loaded on *every* run in *every* project that installs it. A sentence added to `coding_workflow.md` is a tax paid by every user on every feature, forever. That asymmetry — write once, pay per-run — is what makes doc weight worth a budget rather than a preference.
+
+The cost that binds is context, not money. Loading the kit's instructions for one feature is on the order of 10k tokens before the model has seen a line of your code, and those tokens are room and attention it no longer has for the work itself.
 
 ---
 
@@ -18,7 +20,7 @@ Class numbers are shared with the sibling `dossier` repo on purpose, so the two 
 | C4 | **Respawn instead of continue** | Review rounds launch a fresh agent that re-reads everything cold instead of continuing one that already holds it | Each review round costs about as much as the first |
 | C5 | **Over-broad context passing** | Whole files or directories passed where an enclosing scope or a named list would do | Agent inputs longer than the task needs; "just in case" files |
 | C6 | **Loop multipliers** | The Phase-4 review→fix→re-review loop multiplies every other class: a C5 reviewer over 3 rounds is 3× the damage | More than 2 review rounds as the norm rather than the exception |
-| C7 | **Doc weight creep** | Skill, agent, and pack docs are read on every run — every added word is a per-run tax on every install | Word counts drifting up release over release |
+| C7 | **Doc weight creep** | Skill, agent, and pack docs are read on every run — every added token is a per-run tax on every install | Token counts drifting up release over release |
 
 ## 2. Measurement — how to identify issues
 
@@ -51,7 +53,7 @@ Apply to **every** PR touching an agent, skill, or `agent_docs/` file. Each rule
 - [ ] **Continue, don't respawn** — every loop instruction names SendMessage continuation as the default and a fresh launch as the exception. (C4)
 - [ ] **Enclosing scope, not whole files** — readers take the class, method, or hunk they need plus its callers, not the file that contains it. (C5)
 - [ ] **Writers pre-empt the loop** — the TDD phases encode what the reviewer would flag, so round 1 is usually clean. (C6)
-- [ ] **Word budget respected** — the edit keeps the doc inside its §5 budget; if new substance needs room, cut old substance or move it to a doc that isn't read every run. (C7)
+- [ ] **Token budget respected** — the edit keeps the doc inside its §5 budget; if new substance needs room, cut old substance or move it to a doc that isn't read every run. (C7)
 
 ## 5. Doc weight budgets
 
@@ -59,25 +61,29 @@ These files are read on every run, or on every run in a given language. Keep the
 
 Where two rows match one file, the more specific row wins — fewer wildcards first, then the longer pattern, and an exact tie resolves to whichever row appears first below. A row whose budget cell is anything but a bare number fails the audit loudly rather than being skipped, and so does a missing copy of this file: C7's input is a parsed table, so every way the table can go wrong is a way the check would otherwise disappear at exit 0.
 
-| File | Budget (words) |
+| File | Budget (tokens) |
 |---|---|
-| `.claude/skills/*/SKILL.md` (each — thin routers) | 300 |
-| `.claude/skills/workflow-init/SKILL.md` (one-time setup, not per-run) | 1,150 |
-| `.claude/agents/*.md` (each) | 600 |
-| `agent_docs/core/coding_workflow.md` (the spine) | 2,300 |
-| `agent_docs/core/*.md` (each — the rest) | 600 |
-| `agent_docs/*/building_the_project.md` (each pack) | 1,500 |
-| `agent_docs/ruby/*.md` (each — the rest) | 1,000 |
-| `agent_docs/python/*.md` (each — the rest) | 1,000 |
+| `.claude/skills/*/SKILL.md` (each — thin routers) | 640 |
+| `.claude/skills/workflow-init/SKILL.md` (one-time setup, not per-run) | 2,400 |
+| `.claude/agents/*.md` (each) | 1,460 |
+| `agent_docs/core/coding_workflow.md` (the spine) | 4,640 |
+| `agent_docs/core/*.md` (each — the rest) | 1,410 |
+| `agent_docs/*/building_the_project.md` (each pack) | 3,140 |
+| `agent_docs/ruby/*.md` (each — the rest) | 1,970 |
+| `agent_docs/python/*.md` (each — the rest) | 2,220 |
 
 Budgets are set from measured counts with modest headroom, so they bite on drift rather than on the next honest sentence. `workflow-init` gets its own row because it runs once per project rather than per feature, so the per-run argument that keeps the other routers thin does not apply to it.
+
+**The unit is tokens, and the count is an estimate.** Tokens are what a run actually pays, and words price the wrong thing: English prose runs about 1.3 tokens per word, while a table row of backticked paths runs nearer 4. A word budget therefore under-prices exactly the dense markup these docs are full of — the tables, paths and code fences — and over-prices plain explanation. No tokenizer ships in the standard library and `scripts/` takes no dependencies, so `release_audit.estimate_tokens` approximates a BPE pre-tokenizer: letter runs, digit groups of up to three, each symbol and newline on its own, and runs over six letters split further. It is a drift detector, not a billing meter. What it has to be is deterministic, monotonic, and right about which text is expensive.
+
+These numbers were converted from the previous word budgets by **preserving each row's fill percentage**, so the change of unit granted no extra room to any doc. `coding_workflow.md` was at 99.9% of its word budget and is at 99.9% of its token budget.
 
 ## 6. Release audit — before every version bump
 
 1. `python3 scripts/release_audit.py` → exit 0. What it enforces:
    - **C1** no `model: inherit` in `.claude/agents/*.md`.
    - **C4** every agent/core doc with review-loop language names continuation as the default.
-   - **C7** each budgeted doc is at or under its §5 budget, with the budgets parsed from the table above.
+   - **C7** each budgeted doc is at or under its §5 token budget, with the budgets parsed from the table above.
 
    A doc that deliberately defers detail elsewhere opts out per check with a file-level `<!-- audit-ok: C4 C7 — why -->` marker.
 2. `python3 -m unittest discover -s scripts/tests` → the helper and hook suites pass.

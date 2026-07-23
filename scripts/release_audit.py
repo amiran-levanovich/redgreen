@@ -7,7 +7,7 @@ Three checks that fit a coding kit, all from real past-incident classes:
   C4  every agent/core doc with review-loop language (`re-review`, `fix round`,
       `relaunch`, `respawn`) names continuation (`SendMessage`/"continue")
       somewhere — the "continue, don't respawn" rule the token-economy work set.
-  C7  each budgeted doc is at or under its word budget. The budgets are parsed
+  C7  each budgeted doc is at or under its token budget. The budgets are parsed
       FROM the §5 table in TOKEN_ECONOMY.md, so the doc stays the single source
       of truth and the script can never drift from it.
 
@@ -52,6 +52,7 @@ _BACKTICKED = re.compile(r"`([^`]+)`")
 _SECTION5 = re.compile(r"^##\s*5\b")
 _NEXT_SECTION = re.compile(r"^##\s")
 _BUDGET_CELL = re.compile(r"^\d{1,3}(?:[,\s]\d{3})*$|^\d+$")
+_TOKEN_PIECE = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?|\d{1,3}|[^\sA-Za-z\d]|\n")
 
 
 @dataclass(frozen=True)
@@ -65,9 +66,32 @@ def _audit_ok(text: str, check: str) -> bool:
     return re.search(rf"audit-ok:[^\n]*\b{check}\b", text) is not None
 
 
-def word_count(text: str) -> int:
-    """Whitespace-token count, matching `wc -w`."""
-    return len(text.split())
+def estimate_tokens(text: str) -> int:
+    """Estimate the tokens a doc costs when loaded. Not exact — deliberately.
+
+    Budgets are in tokens because tokens are what a run pays, and words price
+    the wrong thing: prose runs about 1.3 tokens per word while a line of
+    backticked paths or a table row runs nearer 4, so a word budget
+    under-prices exactly the dense markup these docs are full of.
+
+    No tokenizer ships in the standard library and `scripts/` takes no
+    dependencies, so this approximates a BPE pre-tokenizer instead: letter runs,
+    digit groups of up to three, and each symbol or newline on its own. Runs
+    over six letters are split further, since BPE keeps common short words whole
+    and breaks longer ones up.
+
+    That lands at ~1.3 tokens/word on English prose, matching the usual rule of
+    thumb, and rises correctly on dense markup. It is a drift detector, not a
+    billing meter: what matters is that it is deterministic, monotonic, and
+    right about which text is expensive.
+    """
+    total = 0
+    for piece in _TOKEN_PIECE.findall(text):
+        if piece[:1].isalpha() and len(piece) > 6:
+            total += -(-len(piece) // 5)  # ceil: long words split into sub-tokens
+        else:
+            total += 1
+    return total
 
 
 def parse_budgets(token_economy_text: str) -> list[tuple[str, int]]:
@@ -182,12 +206,12 @@ def check_doc_weights(budgets: list[tuple[str, int]], root: Path) -> list[Violat
         text = path.read_text(encoding="utf-8")
         if _audit_ok(text, "C7"):
             continue
-        count = word_count(text)
+        count = estimate_tokens(text)
         if count > budget:
             rel = path.relative_to(root).as_posix()
             violations.append(Violation(
                 "C7", rel,
-                f"{count} words > budget {budget} from `{glob}` (over by {count - budget}) — cut substance, or add an `audit-ok: C7` marker with the reason",
+                f"{count} tokens > budget {budget} from `{glob}` (over by {count - budget}) — cut substance, or add an `audit-ok: C7` marker with the reason",
             ))
     return violations
 
